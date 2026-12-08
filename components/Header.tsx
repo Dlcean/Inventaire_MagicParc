@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LogoutButton } from "./LogoutButton";
 
 type Tab = "inventaire" | "objets" | "bons";
 
@@ -20,7 +21,7 @@ export function Header({
 }) {
   return (
     <header className="sticky top-0 z-30 bg-forest text-white pt-safe shadow-md">
-      <div className="mx-auto flex h-16 max-w-3xl items-center gap-2 px-3">
+      <div className="mx-auto flex h-16 max-w-3xl items-center gap-1.5 px-2.5 min-[400px]:gap-2 min-[400px]:px-3">
         {backHref ? (
           <Link
             href={backHref}
@@ -30,11 +31,12 @@ export function Header({
             ←
           </Link>
         ) : (
-          <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal text-lg font-black">
+          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal text-base font-black min-[400px]:size-10 min-[400px]:text-lg">
             MP
           </span>
         )}
-        <h1 className="truncate text-lg font-bold tracking-tight">{title}</h1>
+        <h1 className="min-w-0 truncate text-base font-bold tracking-tight sm:text-lg">{title}</h1>
+        <LogoutButton />
       </div>
       {tab && (
         <nav className="mx-auto grid max-w-3xl grid-cols-3 gap-2 px-3 pb-3" aria-label="Onglets">
