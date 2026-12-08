@@ -137,7 +137,7 @@ export function LostItemForm({
         </label>
         {contacted && (
           <fieldset className="mt-3 space-y-4 rounded-2xl border-2 border-sage bg-white/60 p-4" id="owner-section">
-            <legend className="px-1 text-sm font-bold uppercase tracking-wide text-pine">Personne qui nous a contactés</legend>
+            <legend className="px-1 text-sm font-bold uppercase tracking-wide text-pine">Personne de contact</legend>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="owner-first" className={label}>Prénom</label>
