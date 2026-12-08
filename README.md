@@ -43,6 +43,11 @@ L'app est protégée par un **code d'accès commun** à l'équipe. Sans le code,
 
 Le mécanisme est dans `lib/auth.ts` + `middleware.ts` + `app/api/acces/route.ts`.
 
+## Menu d'applications (accueil)
+Après le code d'accès, l'app s'ouvre sur un menu de tuiles (`/`) : Objets trouvés, Inventaire, Bons Cadeaux. Chaque module a un bouton **Accueil** (icône grille, en haut à gauche) pour revenir au menu.
+- Les modules sont déclarés dans `lib/modules.ts` (nom, icône, couleur, adresse). Pour en ajouter un : une entrée dans ce fichier + une page `app/<adresse>/page.tsx`.
+- L'inventaire est à l'adresse `/inventaire`.
+
 ## Onglet « Objets trouvés »
 Onglet `/objets-trouves`, accessible avec le code d'équipe. Chaque fiche : photo (appareil photo ou galerie), nom de l'objet, date où il a été trouvé, employé qui l'a trouvé (obligatoire), date de récupération, prénom, nom et téléphone de la personne venue le récupérer (sélecteurs de date natifs du téléphone).
 - Case « Nous avons été contactés par le propriétaire de l'objet » : si cochée, section Prénom / Nom / Téléphone du propriétaire (enregistrée seulement si la case est cochée).

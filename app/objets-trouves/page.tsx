@@ -131,7 +131,7 @@ export default function LostItemsPage() {
                     {i.photo_url ? (
                       <img src={i.photo_url} alt={i.name} loading="lazy" className="size-16 shrink-0 rounded-xl object-cover" />
                     ) : (
-                      <div className="grid size-16 shrink-0 place-items-center rounded-xl bg-white text-2xl" aria-hidden>🧳</div>
+                      <div className="grid size-16 shrink-0 place-items-center rounded-xl bg-white text-2xl" aria-hidden>🔍</div>
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-base font-bold text-forest">{i.name}</p>

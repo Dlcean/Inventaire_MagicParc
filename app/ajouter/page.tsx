@@ -9,13 +9,13 @@ export default function AddItemPage() {
   const toast = useToast();
   return (
     <>
-      <Header title="Nouvel article" backHref="/" />
+      <Header title="Nouvel article" backHref="/inventaire" />
       <main className="mx-auto max-w-xl px-4 pb-safe pt-4">
         <ItemForm
           submitLabel="Ajouter à l'inventaire"
           onSaved={(item) => {
             toast(`« ${item.name} » ajouté`);
-            router.push("/");
+            router.push("/inventaire");
           }}
         />
       </main>

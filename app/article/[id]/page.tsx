@@ -33,7 +33,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
     try {
       await api.remove(item.id);
       toast(`« ${item.name} » supprimé`);
-      router.push("/");
+      router.push("/inventaire");
     } catch (e) {
       toast((e as Error).message, "error");
       setDeleting(false);
@@ -44,10 +44,10 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
   if (notFound) {
     return (
       <>
-        <Header title="Article" backHref="/" />
+        <Header title="Article" backHref="/inventaire" />
         <main className="mx-auto max-w-xl px-4 pt-10 text-center">
           <p className="text-lg font-bold text-pine">Cet article n&apos;existe plus.</p>
-          <Link href="/" className="mt-6 inline-flex h-14 items-center rounded-2xl bg-teal px-6 font-semibold text-white">
+          <Link href="/inventaire" className="mt-6 inline-flex h-14 items-center rounded-2xl bg-teal px-6 font-semibold text-white">
             Retour à l&apos;inventaire
           </Link>
         </main>
@@ -58,7 +58,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
   if (!item) {
     return (
       <>
-        <Header title="Article" backHref="/" />
+        <Header title="Article" backHref="/inventaire" />
         <main className="mx-auto max-w-xl space-y-4 px-4 pt-4">
           <div className="aspect-[4/3] animate-pulse rounded-2xl bg-mint/60" />
           <div className="h-8 w-2/3 animate-pulse rounded-xl bg-mint/60" />
@@ -91,7 +91,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
 
   return (
     <>
-      <Header title={item.name} backHref="/" />
+      <Header title={item.name} backHref="/inventaire" />
       <main className="mx-auto max-w-xl px-4 pb-safe pt-4">
         <ItemPhoto url={item.photo_url} alt={item.name} className="aspect-[4/3] w-full rounded-2xl border-2 border-mint" />
 

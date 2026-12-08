@@ -1,23 +1,20 @@
 import Link from "next/link";
 import { LogoutButton } from "./LogoutButton";
-
-type Tab = "inventaire" | "objets" | "bons";
-
-const TABS: { id: Tab; href: string; icon: string; label: string; locked?: boolean }[] = [
-  { id: "objets", href: "/objets-trouves", icon: "🧳", label: "Objets trouvés" },
-  { id: "inventaire", href: "/", icon: "📦", label: "Inventaire" },
-  { id: "bons", href: "/bons-cadeaux", icon: "🎁", label: "Bons Cadeaux", locked: true },
-];
+import { MODULES, type ModuleId } from "@/lib/modules";
 
 export function Header({
   title = "App interne - Magic Parc",
   backHref,
   tab,
+  home = false,
 }: {
   title?: string;
+  /** Flèche de retour (fiches, formulaires) à la place du bouton Accueil */
   backHref?: string;
-  /** Affiche la barre d'onglets avec l'onglet actif */
-  tab?: Tab;
+  /** Affiche la barre d'onglets des modules avec l'onglet actif */
+  tab?: ModuleId;
+  /** Page du menu d'accueil : logo sans lien */
+  home?: boolean;
 }) {
   return (
     <header className="sticky top-0 z-30 bg-forest text-white pt-safe shadow-md">
@@ -26,21 +23,35 @@ export function Header({
           <Link
             href={backHref}
             aria-label="Retour"
-            className="grid size-12 shrink-0 place-items-center rounded-xl text-2xl active:bg-white/15"
+            className="grid size-11 shrink-0 place-items-center rounded-xl text-2xl active:bg-white/15"
           >
             ←
           </Link>
-        ) : (
+        ) : home ? (
           <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal text-base font-black min-[400px]:size-10 min-[400px]:text-lg">
             MP
           </span>
+        ) : (
+          <Link
+            href="/"
+            aria-label="Accueil — menu des applications"
+            className="flex h-11 shrink-0 items-center gap-1 rounded-xl bg-teal px-2 text-[13px] font-bold text-white active:bg-pine"
+          >
+            <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
+              <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
+              <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
+              <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" />
+              <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
+            </svg>
+            <span className="hidden min-[400px]:inline">Accueil</span>
+          </Link>
         )}
         <h1 className="line-clamp-2 min-w-0 break-words text-[15px] font-bold leading-tight tracking-tight sm:text-lg">{title}</h1>
         <LogoutButton />
       </div>
       {tab && (
-        <nav className="mx-auto grid max-w-3xl grid-cols-3 gap-2 px-3 pb-3" aria-label="Onglets">
-          {TABS.map((t) => {
+        <nav className="mx-auto grid max-w-3xl grid-cols-3 gap-2 px-3 pb-3" aria-label="Modules">
+          {MODULES.map((t) => {
             const active = t.id === tab;
             return (
               <Link
@@ -53,7 +64,7 @@ export function Header({
               >
                 <span aria-hidden className="text-lg leading-none">
                   {t.icon}
-                  {t.locked && <span className="ml-0.5 text-xs align-top">🔒</span>}
+                  {t.locked && <span className="ml-0.5 align-top text-xs">🔒</span>}
                 </span>
                 <span className="mt-0.5 whitespace-nowrap">
                   {t.label}

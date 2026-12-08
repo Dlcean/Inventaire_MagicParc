@@ -8,8 +8,8 @@ import { Mascot } from "@/components/Mascot";
 import { Fireworks } from "@/components/Fireworks";
 
 function safeNext(v: string | null) {
-  // Page d'accueil après le code : Objets trouvés
-  return v && v.startsWith("/") && !v.startsWith("//") && v !== "/" ? v : "/objets-trouves";
+  // Après le code : page demandée, sinon le menu d'applications (/)
+  return v && v.startsWith("/") && !v.startsWith("//") ? v : "/";
 }
 
 function CodeForm({ onFlyAway }: { onFlyAway: () => void }) {
