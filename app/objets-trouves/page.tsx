@@ -8,6 +8,14 @@ import { objets } from "@/lib/client";
 import { formatDateCH, type LostItem } from "@/lib/lostitems";
 
 type Filter = "tous" | "perdus" | "recuperes";
+/** Numéro réduit à ses chiffres, sans indicatif suisse : « +41 79… », « 0041 79… » et « 079… » → « 79… » */
+function phoneKey(s: string) {
+  let d = s.replace(/\D/g, "");
+  if (d.startsWith("0041")) d = d.slice(4);
+  else if (d.startsWith("41") && d.length >= 11) d = d.slice(2);
+  else if (d.startsWith("0")) d = d.slice(1);
+  return d;
+}
 const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export default function LostItemsPage() {
@@ -46,12 +54,14 @@ export default function LostItemsPage() {
 
   const visible = useMemo(() => {
     const q = normalize(query.trim());
+    const qPhone = /\d/.test(q) ? phoneKey(q) : "";
     return (items ?? []).filter(
       (i) =>
         (filter === "tous" || (filter === "perdus" ? !i.returned_date : !!i.returned_date)) &&
         (!q ||
           normalize(i.name).includes(q) ||
-          normalize(`${i.returned_first_name ?? ""} ${i.returned_last_name ?? ""}`).includes(q))
+          normalize(`${i.returned_first_name ?? ""} ${i.returned_last_name ?? ""}`).includes(q) ||
+          (qPhone !== "" && phoneKey(i.returned_phone ?? "").includes(qPhone)))
     );
   }, [items, filter, query]);
 
@@ -69,7 +79,7 @@ export default function LostItemsPage() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Rechercher un objet ou une personne…"
+          placeholder="Rechercher objet, personne, téléphone…"
           aria-label="Rechercher"
           className="h-14 w-full rounded-2xl border-2 border-mint bg-white px-4 text-forest outline-none placeholder:text-sage focus:border-teal"
         />

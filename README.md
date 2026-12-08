@@ -44,7 +44,7 @@ L'app est protégée par un **code d'accès commun** à l'équipe. Sans le code,
 Le mécanisme est dans `lib/auth.ts` + `middleware.ts` + `app/api/acces/route.ts`.
 
 ## Onglet « Objets trouvés »
-Onglet `/objets-trouves`, accessible avec le code d'équipe. Chaque fiche : photo (appareil photo ou galerie), nom de l'objet, date où il a été trouvé, date de récupération, prénom et nom de la personne venue le récupérer (sélecteurs de date natifs du téléphone).
+Onglet `/objets-trouves`, accessible avec le code d'équipe. Chaque fiche : photo (appareil photo ou galerie), nom de l'objet, date où il a été trouvé, date de récupération, prénom, nom et téléphone de la personne venue le récupérer (sélecteurs de date natifs du téléphone).
 - Carte **rouge** tant qu'aucune date de récupération n'est saisie, **verte** dès qu'elle l'est.
 - Filtres Tous / Perdus / Récupérés, recherche par objet ou par personne.
 - Données en base (table `lost_items`), photos sur Vercel Blob.

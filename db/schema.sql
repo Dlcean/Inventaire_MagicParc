@@ -47,3 +47,6 @@ CREATE TABLE IF NOT EXISTS lost_items (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Téléphone de la personne venue récupérer l'objet
+ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS returned_phone TEXT;

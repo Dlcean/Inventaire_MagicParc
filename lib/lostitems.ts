@@ -6,13 +6,14 @@ export type LostItem = {
   returned_date: string | null; // AAAA-MM-JJ ; null = encore perdu
   returned_first_name: string | null;
   returned_last_name: string | null;
+  returned_phone: string | null;
   created_at: string;
   updated_at: string;
 };
 
 export type LostItemInput = Pick<
   LostItem,
-  "name" | "photo_url" | "found_date" | "returned_date" | "returned_first_name" | "returned_last_name"
+  "name" | "photo_url" | "found_date" | "returned_date" | "returned_first_name" | "returned_last_name" | "returned_phone"
 >;
 
 const clean = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -64,6 +65,11 @@ export function parseLostItem(body: Record<string, unknown>, partial = false) {
       if (v.length > 80) errors.push("Nom ou prénom trop long (80 caractères max).");
       else out[k] = v || null;
     }
+  }
+  if (has("returned_phone")) {
+    const t = clean(body.returned_phone).replace(/\s+/g, " ");
+    if (t && !/^\+?[0-9 ()./-]{6,25}$/.test(t)) errors.push("Numéro de téléphone invalide (chiffres, espaces et + uniquement).");
+    else out.returned_phone = t || null;
   }
   if (out.found_date && out.returned_date && out.returned_date < out.found_date) {
     errors.push("La date de récupération ne peut pas être avant la date où l'objet a été trouvé.");

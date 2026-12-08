@@ -12,7 +12,7 @@ const input =
 
 export type LostItemDraft = Pick<
   LostItem,
-  "name" | "photo_url" | "found_date" | "returned_date" | "returned_first_name" | "returned_last_name"
+  "name" | "photo_url" | "found_date" | "returned_date" | "returned_first_name" | "returned_last_name" | "returned_phone"
 >;
 
 export function LostItemForm({
@@ -30,6 +30,7 @@ export function LostItemForm({
   const [returned, setReturned] = useState(initial?.returned_date ?? "");
   const [firstName, setFirstName] = useState(initial?.returned_first_name ?? "");
   const [lastName, setLastName] = useState(initial?.returned_last_name ?? "");
+  const [phone, setPhone] = useState(initial?.returned_phone ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [photoRemoved, setPhotoRemoved] = useState(false);
   const [status, setStatus] = useState<"idle" | "upload" | "save">("idle");
@@ -41,6 +42,8 @@ export function LostItemForm({
     e.preventDefault();
     if (status !== "idle") return;
     if (!name.trim()) return setError("Indiquez le nom de l'objet.");
+    if (phone.trim() && !/^\+?[0-9 ()./-]{6,25}$/.test(phone.trim()))
+      return setError("Numéro de téléphone invalide (chiffres, espaces et + uniquement).");
     if (found && returned && returned < found) return setError("La date de récupération est avant la date où l'objet a été trouvé.");
     setError(null);
     try {
@@ -57,6 +60,7 @@ export function LostItemForm({
         returned_date: returned || null,
         returned_first_name: firstName.trim() || null,
         returned_last_name: lastName.trim() || null,
+        returned_phone: phone.trim() || null,
       });
     } catch (err) {
       setError((err as Error).message);
@@ -132,7 +136,21 @@ export function LostItemForm({
               autoComplete="off" autoCapitalize="words" className={input} />
           </div>
         </div>
-        <p className="text-sm text-sage">Personne venue récupérer l&apos;objet.</p>
+        <div>
+          <label htmlFor="lost-phone" className={label}>Téléphone</label>
+          <div className="flex gap-2">
+            <input id="lost-phone" type="tel" inputMode="tel" autoComplete="off" value={phone} maxLength={25}
+              onChange={(e) => setPhone(e.target.value.replace(/[^0-9+ ()./-]/g, ""))}
+              placeholder="Ex. +41 79 123 45 67" className={input} />
+            {initial?.returned_phone && phone.trim() === initial.returned_phone && (
+              <a href={`tel:${phone.replace(/[^0-9+]/g, "")}`}
+                className="grid h-14 shrink-0 place-items-center rounded-2xl bg-teal px-4 font-bold text-white active:bg-pine">
+                📞 Appeler
+              </a>
+            )}
+          </div>
+        </div>
+        <p className="text-sm text-sage">Personne venue récupérer l&apos;objet (pour la recontacter si besoin).</p>
       </fieldset>
 
       {error && <p role="alert" className="rounded-2xl border-2 border-pine bg-white px-4 py-3 font-semibold text-pine">⚠ {error}</p>}

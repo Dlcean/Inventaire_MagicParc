@@ -27,8 +27,8 @@ export async function POST(req: Request) {
     const d = data as LostItemInput;
     await ensureSchema();
     const [row] = await sql()`
-      INSERT INTO lost_items (name, photo_url, found_date, returned_date, returned_first_name, returned_last_name)
-      VALUES (${d.name}, ${d.photo_url}, ${d.found_date}, ${d.returned_date}, ${d.returned_first_name}, ${d.returned_last_name})
+      INSERT INTO lost_items (name, photo_url, found_date, returned_date, returned_first_name, returned_last_name, returned_phone)
+      VALUES (${d.name}, ${d.photo_url}, ${d.found_date}, ${d.returned_date}, ${d.returned_first_name}, ${d.returned_last_name}, ${d.returned_phone})
       RETURNING *`;
     return ok(toLostItem(row), 201);
   } catch (e) {
