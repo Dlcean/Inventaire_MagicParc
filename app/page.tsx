@@ -24,20 +24,12 @@ export default function HomeMenu() {
       .catch(() => {});
   }, []);
 
-  const hour = Number(new Intl.DateTimeFormat("fr-CH", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Zurich" }).format(new Date()));
-  const greeting = hour < 12 ? "Bonjour" : hour < 18 ? "Bon après-midi" : "Bonsoir";
-
   return (
     <>
       <Header home />
-      <main className="mx-auto max-w-3xl px-4 pb-safe pt-8">
-        <div className="text-center">
-          <p className="text-sm font-bold uppercase tracking-widest text-teal">{greeting}, capitaine</p>
-          <h2 className="mt-1 text-3xl font-extrabold text-forest">Magic Parc</h2>
-          <p className="mt-1 text-pine">Choisissez une application</p>
-        </div>
-
-        <ul className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3">
+      <main className="mx-auto max-w-3xl px-4 pb-safe pt-6">
+        <h2 className="sr-only">Applications</h2>
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           {MODULES.map((m, i) => (
             <li key={m.id} className="launcher-tile" style={{ animationDelay: `${i * 70}ms` }}>
               <Link
