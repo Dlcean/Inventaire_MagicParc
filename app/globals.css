@@ -49,3 +49,84 @@ input[type="number"] {
   to { transform: translateY(0); opacity: 1; }
 }
 .animate-toast { animation: toast-in 180ms ease-out; }
+
+/* ---------- Mascotte d'accueil (page code) ---------- */
+.mascot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+.mascot-svg {
+  width: 120px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 10px 12px rgba(0, 47, 41, 0.25));
+}
+.mascot-roll {
+  transform: translateX(-120vw) rotate(-720deg);
+  animation: mascot-roll-in 1.8s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+}
+.mascot-float {
+  animation: mascot-float 3.5s ease-in-out 1.8s infinite;
+}
+.mascot-sway {
+  transform-origin: 50% 90%;
+  animation: mascot-sway 6s ease-in-out 1.8s infinite;
+}
+.mascot-bubble {
+  position: relative;
+  margin-bottom: 14px;
+  max-width: 260px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  border: 2px solid #2a7e74;
+  background: #ffffff;
+  color: #002f29;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(0, 47, 41, 0.15);
+  opacity: 0;
+  animation: mascot-bubble-in 0.6s ease-out 1.9s forwards, mascot-bubble-float 4s ease-in-out 2.5s infinite;
+}
+.mascot-bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 10px 10px 0;
+  border-style: solid;
+  border-color: #2a7e74 transparent transparent transparent;
+}
+@keyframes mascot-roll-in {
+  0% { transform: translateX(-120vw) rotate(-720deg); }
+  70% { transform: translateX(-8%) rotate(-40deg); }
+  100% { transform: translateX(0) rotate(0deg); }
+}
+@keyframes mascot-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes mascot-sway {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(3deg); }
+  75% { transform: rotate(-3deg); }
+}
+@keyframes mascot-bubble-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.85); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes mascot-bubble-float {
+  0%, 100% { opacity: 1; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-roll, .mascot-float, .mascot-sway, .mascot-bubble { animation: none; transform: none; opacity: 1; }
+}
+@media (max-height: 700px) {
+  .mascot-svg { width: 96px; }
+  .mascot-bubble { font-size: 14px; padding: 10px 14px; }
+}

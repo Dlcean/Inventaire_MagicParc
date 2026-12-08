@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { AuthShell, PasswordField, SubmitButton, FormError } from "@/components/AuthUI";
 import { access } from "@/lib/client";
 import { SESSION_FLAG } from "@/lib/auth";
+import { Mascot } from "@/components/Mascot";
 
 function safeNext(v: string | null) {
   return v && v.startsWith("/") && !v.startsWith("//") ? v : "/";
@@ -44,7 +45,7 @@ function CodeForm() {
 
 export default function AccessPage() {
   return (
-    <AuthShell title="Accès équipe" subtitle="Saisissez le code d'accès pour ouvrir l'inventaire.">
+    <AuthShell title="Accès équipe" subtitle="Saisissez le code d'accès pour ouvrir l'inventaire." hero={<Mascot />}>
       <Suspense>
         <CodeForm />
       </Suspense>

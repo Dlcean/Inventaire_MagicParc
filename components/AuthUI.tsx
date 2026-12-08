@@ -6,13 +6,25 @@ export const fieldInput =
   "h-14 w-full rounded-2xl border-2 border-mint bg-white px-4 text-forest outline-none placeholder:text-sage focus:border-teal";
 
 /** Écran centré avec logo, pour les pages de connexion. */
-export function AuthShell({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+export function AuthShell({
+  title,
+  subtitle,
+  hero,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  hero?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pb-safe pt-safe">
-      <div className="mt-10 mb-8 flex flex-col items-center text-center">
-        <span aria-hidden className="grid size-16 place-items-center rounded-2xl bg-forest text-2xl font-black text-mint shadow-md">
-          MP
-        </span>
+      <div className={`${hero ? "mt-6 mb-6" : "mt-10 mb-8"} flex flex-col items-center text-center`}>
+        {hero ?? (
+          <span aria-hidden className="grid size-16 place-items-center rounded-2xl bg-forest text-2xl font-black text-mint shadow-md">
+            MP
+          </span>
+        )}
         <p className="mt-3 text-sm font-bold uppercase tracking-widest text-teal">Inventaire Magic Parc</p>
         <h1 className="mt-1 text-2xl font-extrabold text-forest">{title}</h1>
         {subtitle && <p className="mt-2 text-pine">{subtitle}</p>}
