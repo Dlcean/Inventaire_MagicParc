@@ -9,6 +9,10 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     throw new Error("Pas de connexion. Vérifiez le réseau et réessayez.");
   }
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && !url.startsWith("/api/auth/")) {
+    const here = window.location.pathname + window.location.search;
+    window.location.href = "/connexion" + (here === "/" ? "" : `?suite=${encodeURIComponent(here)}`);
+  }
   if (!res.ok) throw new Error((data as { error?: string }).error || "Une erreur est survenue.");
   return data as T;
 }
@@ -18,6 +22,18 @@ const json = (method: string, body: unknown): RequestInit => ({
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
 });
+
+export const auth = {
+  me: () => request<{ id: string; email: string }>("/api/auth/me"),
+  login: (email: string, password: string) => request<{ email: string }>("/api/auth/login", json("POST", { email, password })),
+  register: (email: string, password: string) =>
+    request<{ email: string }>("/api/auth/register", json("POST", { email, password })),
+  logout: () => request<{ ok: true }>("/api/auth/logout", { method: "POST" }),
+  forgot: (email: string) => request<{ message: string }>("/api/auth/forgot", json("POST", { email })),
+  reset: (token: string, password: string) => request<{ ok: true }>("/api/auth/reset", json("POST", { token, password })),
+  changePassword: (current: string, password: string) =>
+    request<{ ok: true }>("/api/auth/change-password", json("POST", { current, password })),
+};
 
 export const api = {
   list: () => request<Item[]>("/api/items"),

@@ -33,11 +33,23 @@ Ensuite, chaque `git push` sur `main` redéploie automatiquement.
 - **iPhone (Safari)** : ouvrir l'URL → bouton Partager → *Sur l'écran d'accueil*.
 - **Android (Chrome)** : ouvrir l'URL → menu ⋮ → *Installer l'application*.
 
-## Protection (optionnelle)
-Pas d'authentification par défaut. Pour exiger un mot de passe d'équipe, ajoutez la variable d'environnement
-`INVENTAIRE_PASSWORD` dans Vercel puis redéployez : le navigateur demandera un identifiant (libre) et ce mot de passe.
-Toute la logique est dans `lib/auth.ts` + `middleware.ts`, à remplacer le jour où il faudra des comptes individuels.
-Alternative sans code : *Settings → Deployment Protection* de Vercel (selon votre abonnement).
+## Comptes et connexion
+Chaque personne crée son compte avec son **email + mot de passe** (8 caractères minimum) sur `/inscription`, puis se connecte sur `/connexion`. Sans session, toutes les pages redirigent vers la connexion et les API répondent 401.
+
+| Fonction | Où |
+|---|---|
+| Créer un compte | `/inscription` |
+| Se connecter | `/connexion` (session de 30 jours) |
+| Se déconnecter / changer de mot de passe | icône 👤 en haut à droite → `/compte` |
+| Mot de passe oublié | `/mot-de-passe-oublie` → lien par email, valable 1 h, usage unique |
+
+Sécurité : mots de passe hachés (scrypt), cookie `httpOnly`, blocage 15 min après 8 essais ratés, 3 demandes de réinitialisation max par heure, toutes les sessions fermées après une réinitialisation.
+
+**Emails de réinitialisation** : à configurer dans Vercel → *Settings → Environment Variables* (voir `.env.example`) :
+- soit `RESEND_API_KEY` + `EMAIL_FROM` (resend.com, domaine vérifié),
+- soit `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` + `EMAIL_FROM` (votre boîte mail existante).
+
+Optionnel : `ALLOWED_EMAIL_DOMAINS=magicparc.ch` pour réserver l'inscription aux adresses de l'entreprise.
 
 ## Développement local
 ```bash

@@ -2,6 +2,7 @@ import { del } from "@vercel/blob";
 import { sql, ensureSchema } from "@/lib/db";
 import { parseItem } from "@/lib/validate";
 import { ok, fail, serverError, UUID_RE } from "@/lib/api";
+import { requireUser } from "@/lib/api";
 import { blobEnv } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,8 @@ export async function GET(_req: Request, { params }: Ctx) {
   const { id } = await params;
   if (!UUID_RE.test(id)) return fail("Article introuvable.", 404);
   try {
+    const auth = await requireUser();
+    if (auth.denied) return auth.denied;
     await ensureSchema();
     const [row] = await sql()`SELECT * FROM items WHERE id = ${id}`;
     return row ? ok(row) : fail("Article introuvable.", 404);
@@ -39,6 +42,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
   const { id } = await params;
   if (!UUID_RE.test(id)) return fail("Article introuvable.", 404);
   try {
+    const auth = await requireUser();
+    if (auth.denied) return auth.denied;
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") return fail("Requête invalide.");
     await ensureSchema();
@@ -85,6 +90,8 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   const { id } = await params;
   if (!UUID_RE.test(id)) return fail("Article introuvable.", 404);
   try {
+    const auth = await requireUser();
+    if (auth.denied) return auth.denied;
     await ensureSchema();
     const [row] = await sql()`DELETE FROM items WHERE id = ${id} RETURNING photo_url`;
     if (!row) return fail("Article introuvable.", 404);

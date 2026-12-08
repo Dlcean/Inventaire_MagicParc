@@ -1,19 +1,20 @@
 /**
- * Point d'entrée unique pour la protection de l'app.
- * Aujourd'hui : accès libre, sauf si la variable INVENTAIRE_PASSWORD est définie
- * (alors authentification HTTP Basic — identifiant libre, mot de passe = INVENTAIRE_PASSWORD).
- * Pour passer plus tard à une vraie authentification (comptes, PIN par employé…),
- * il suffit de remplacer cette fonction ; le middleware l'utilise pour toutes les routes.
+ * Authentification : comptes email + mot de passe, session en cookie httpOnly.
+ * Ce fichier ne dépend que de l'API Web (utilisable dans le middleware Edge).
+ * La validation réelle de la session se fait côté serveur (lib/session.ts) à chaque appel d'API.
  */
-export function isAuthorized(authorizationHeader: string | null): boolean {
-  const password = process.env.INVENTAIRE_PASSWORD;
-  if (!password) return true;
-  if (!authorizationHeader?.startsWith("Basic ")) return false;
-  try {
-    const decoded = atob(authorizationHeader.slice(6));
-    const given = decoded.slice(decoded.indexOf(":") + 1);
-    return given === password;
-  } catch {
-    return false;
-  }
+export const SESSION_COOKIE = "imp_session";
+
+/** Pages et API accessibles sans être connecté. */
+export const PUBLIC_PATHS = [
+  "/connexion",
+  "/inscription",
+  "/mot-de-passe-oublie",
+  "/reinitialiser",
+  "/api/auth/",
+  "/api/diagnostic",
+];
+
+export function isPublicPath(pathname: string) {
+  return PUBLIC_PATHS.some((p) => (p.endsWith("/") ? pathname.startsWith(p) : pathname === p));
 }

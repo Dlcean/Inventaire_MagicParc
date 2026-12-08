@@ -1,5 +1,6 @@
 import { put } from "@vercel/blob";
 import { ok, fail, serverError } from "@/lib/api";
+import { requireUser } from "@/lib/api";
 import { blobEnv } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +11,8 @@ const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
 /** POST /api/upload — multipart/form-data { file } → { url } */
 export async function POST(req: Request) {
   try {
+    const auth = await requireUser();
+    if (auth.denied) return auth.denied;
     const token = blobEnv();
     if (!token)
       return fail(

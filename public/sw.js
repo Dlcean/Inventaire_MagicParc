@@ -2,8 +2,8 @@
 // - Pages : réseau d'abord, cache en secours (l'app s'ouvre même avec un réseau faible)
 // - Fichiers statiques et photos : cache d'abord
 // - API : jamais en cache (données toujours à jour)
-const VERSION = "inventaire-mp-v1";
-const SHELL = ["/", "/ajouter", "/manifest.webmanifest", "/icons/icon-192.png"];
+const VERSION = "inventaire-mp-v2";
+const SHELL = ["/connexion", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).catch(() => {}));
@@ -50,8 +50,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put(req, copy));
+          // On ne met en cache que les vraies pages (pas les redirections vers /connexion)
+          if (res.ok && res.type === "basic" && !res.redirected) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(req, copy));
+          }
           return res;
         })
         .catch(() => caches.match(req).then((hit) => hit || caches.match("/")))

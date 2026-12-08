@@ -1,6 +1,7 @@
 import { sql, ensureSchema } from "@/lib/db";
 import { parseItem, type ItemInput } from "@/lib/validate";
 import { ok, fail, serverError } from "@/lib/api";
+import { requireUser } from "@/lib/api";
 import { isDepartment } from "@/lib/departments";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +9,8 @@ export const dynamic = "force-dynamic";
 /** GET /api/items?department=F%26B&q=coca */
 export async function GET(req: Request) {
   try {
+    const auth = await requireUser();
+    if (auth.denied) return auth.denied;
     await ensureSchema();
     const { searchParams } = new URL(req.url);
     const dep = searchParams.get("department");
@@ -30,6 +33,8 @@ export async function GET(req: Request) {
 /** POST /api/items — création */
 export async function POST(req: Request) {
   try {
+    const auth = await requireUser();
+    if (auth.denied) return auth.denied;
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") return fail("Requête invalide.");
     const { data, errors } = parseItem(body);

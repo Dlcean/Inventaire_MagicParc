@@ -1,15 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isAuthorized } from "@/lib/auth";
+import { SESSION_COOKIE, isPublicPath } from "@/lib/auth";
 
+/**
+ * Sans cookie de session : les pages redirigent vers /connexion, les API répondent 401.
+ * (Le cookie est ensuite vérifié en base par chaque API — voir lib/session.ts.)
+ */
 export function middleware(req: NextRequest) {
-  if (isAuthorized(req.headers.get("authorization"))) return NextResponse.next();
-  return new NextResponse("Authentification requise", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="Inventaire Magic Parc", charset="UTF-8"' },
-  });
+  const { pathname, search } = req.nextUrl;
+  if (isPublicPath(pathname) || req.cookies.get(SESSION_COOKIE)?.value) return NextResponse.next();
+
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "Session expirée. Reconnectez-vous." }, { status: 401 });
+  }
+  const url = req.nextUrl.clone();
+  url.pathname = "/connexion";
+  url.search = pathname === "/" ? "" : `?suite=${encodeURIComponent(pathname + search)}`;
+  return NextResponse.redirect(url);
 }
 
 export const config = {
-  // Le manifest, le service worker et les icônes restent publics pour l'installation PWA.
-  matcher: ["/((?!_next/static|_next/image|icons/|manifest.webmanifest|sw.js|favicon.ico|icon.png|api/diagnostic).*)"],
+  matcher: ["/((?!_next/static|_next/image|icons/|manifest.webmanifest|sw.js|favicon.ico|icon.png).*)"],
 };
