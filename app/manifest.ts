@@ -3,9 +3,9 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Inventaire Magic Parc",
-    short_name: "Inventaire MP",
-    description: "Gestion du matériel de Magic Parc, Rennaz",
+    name: "App interne - Magic Parc",
+    short_name: "Magic Parc",
+    description: "Application interne de l’équipe Magic Parc, Rennaz",
     lang: "fr-CH",
     start_url: "/",
     scope: "/",

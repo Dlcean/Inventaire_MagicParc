@@ -1,8 +1,8 @@
-// Service worker basique — Inventaire Magic Parc
+// Service worker basique — App interne - Magic Parc
 // - Pages : réseau d'abord, cache en secours (l'app s'ouvre même avec un réseau faible)
 // - Fichiers statiques et photos : cache d'abord
 // - API : jamais en cache (données toujours à jour)
-const VERSION = "inventaire-mp-v2";
+const VERSION = "inventaire-mp-v3";
 const SHELL = ["/connexion", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {

@@ -25,7 +25,7 @@ export function AuthShell({
             MP
           </span>
         )}
-        <p className="mt-3 text-sm font-bold uppercase tracking-widest text-teal">Inventaire Magic Parc</p>
+        <p className="mt-3 text-sm font-bold uppercase tracking-widest text-teal">App interne - Magic Parc</p>
         <h1 className="mt-1 text-2xl font-extrabold text-forest">{title}</h1>
         {subtitle && <p className="mt-2 text-pine">{subtitle}</p>}
       </div>

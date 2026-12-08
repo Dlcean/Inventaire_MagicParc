@@ -1,4 +1,4 @@
-# Inventaire Magic Parc
+# App interne - Magic Parc
 
 Application d'inventaire mobile (PWA) pour l'équipe de Magic Parc, Rennaz (VD).
 Next.js 15 (App Router) · TypeScript · Tailwind CSS 4 · Postgres (Neon via Vercel) · Vercel Blob.

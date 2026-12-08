@@ -54,7 +54,7 @@ export default function AccessPage() {
   return (
     <AuthShell
       title="Accès équipe"
-      subtitle="Saisissez le code d'accès pour ouvrir l'inventaire."
+      subtitle="Saisissez le code d'accès pour ouvrir l'application."
       hero={<Mascot flying={flying} />}
     >
       <Fireworks active={flying} />

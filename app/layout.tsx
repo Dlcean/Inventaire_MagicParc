@@ -5,10 +5,10 @@ import { AccessGuard } from "@/components/AccessGuard";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Inventaire Magic Parc",
-  description: "Gestion du matériel de Magic Parc, Rennaz",
-  applicationName: "Inventaire Magic Parc",
-  appleWebApp: { capable: true, title: "Inventaire Magic Parc", statusBarStyle: "black-translucent" },
+  title: "App interne - Magic Parc",
+  description: "Application interne de l’équipe Magic Parc, Rennaz",
+  applicationName: "App interne - Magic Parc",
+  appleWebApp: { capable: true, title: "App interne - Magic Parc", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
   icons: {
     icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],

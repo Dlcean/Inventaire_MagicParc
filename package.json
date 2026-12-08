@@ -2,7 +2,7 @@
   "name": "inventaire_magicparc",
   "version": "1.0.0",
   "private": true,
-  "description": "Inventaire Magic Parc — application d'inventaire mobile (PWA)",
+  "description": "App interne - Magic Parc — application mobile interne (PWA)",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

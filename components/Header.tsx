@@ -10,7 +10,7 @@ const TABS: { id: Tab; href: string; icon: string; label: string; locked?: boole
 ];
 
 export function Header({
-  title = "Inventaire Magic Parc",
+  title = "App interne - Magic Parc",
   backHref,
   tab,
 }: {
@@ -35,7 +35,7 @@ export function Header({
             MP
           </span>
         )}
-        <h1 className="min-w-0 truncate text-base font-bold tracking-tight sm:text-lg">{title}</h1>
+        <h1 className="line-clamp-2 min-w-0 break-words text-[15px] font-bold leading-tight tracking-tight sm:text-lg">{title}</h1>
         <LogoutButton />
       </div>
       {tab && (
