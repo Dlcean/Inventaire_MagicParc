@@ -10,11 +10,12 @@ function safeNext(v: string | null) {
   return v && v.startsWith("/") && !v.startsWith("//") ? v : "/";
 }
 
-function CodeForm() {
+function CodeForm({ onFlyAway }: { onFlyAway: () => void }) {
   const next = safeNext(useSearchParams().get("suite"));
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -26,7 +27,11 @@ function CodeForm() {
       try {
         sessionStorage.setItem(SESSION_FLAG, "1");
       } catch {}
-      window.location.replace(next);
+      // Le héros s'envole, puis l'inventaire s'affiche
+      setSuccess(true);
+      onFlyAway();
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      setTimeout(() => window.location.replace(next), reduce ? 0 : 1150);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -37,17 +42,22 @@ function CodeForm() {
     <form onSubmit={submit} className="space-y-5">
       <PasswordField id="code" label="Code d'accès" value={code} onChange={setCode} autoComplete="current-password" />
       <FormError message={error} />
-      <SubmitButton busy={busy}>{busy ? "Vérification…" : "Entrer"}</SubmitButton>
+      <SubmitButton busy={busy}>{success ? "Mission lancée ! 🚀" : busy ? "Vérification…" : "Entrer"}</SubmitButton>
       <p className="text-center text-sm text-sage">Le code est communiqué par la direction de Magic Parc.</p>
     </form>
   );
 }
 
 export default function AccessPage() {
+  const [flying, setFlying] = useState(false);
   return (
-    <AuthShell title="Accès équipe" subtitle="Saisissez le code d'accès pour ouvrir l'inventaire." hero={<Mascot />}>
+    <AuthShell
+      title="Accès équipe"
+      subtitle="Saisissez le code d'accès pour ouvrir l'inventaire."
+      hero={<Mascot flying={flying} />}
+    >
       <Suspense>
-        <CodeForm />
+        <CodeForm onFlyAway={() => setFlying(true)} />
       </Suspense>
     </AuthShell>
   );

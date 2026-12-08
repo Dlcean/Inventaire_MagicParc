@@ -3,18 +3,21 @@
  * Arrivée en roulé-boulé depuis la gauche, puis flottement + balancement, bulle de bienvenue.
  * Chaque mouvement est sur son propre calque (sinon les animations de transform s'écrasent).
  */
-export function Mascot() {
+/** flying = true : le héros décolle et s'envole vers la droite (après validation du code). */
+export function Mascot({ flying = false }: { flying?: boolean }) {
   return (
-    <div className="mascot" aria-hidden="false">
+    <div className={`mascot${flying ? " is-flying" : ""}`} aria-hidden="false">
       <div className="mascot-bubble" role="status">
         Bienvenue dans l&apos;inventaire du Magic Parc&nbsp;!
         <br />
         Bonne chance pour ta mission, agent&nbsp;!
       </div>
-      <div className="mascot-roll">
-        <div className="mascot-float">
-          <div className="mascot-sway">
-            <AgentQuille />
+      <div className="mascot-fly">
+        <div className="mascot-roll">
+          <div className="mascot-float">
+            <div className="mascot-sway">
+              <AgentQuille />
+            </div>
           </div>
         </div>
       </div>

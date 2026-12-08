@@ -123,7 +123,46 @@ input[type="number"] {
   0%, 100% { opacity: 1; transform: translateY(0); }
   50% { opacity: 1; transform: translateY(-5px); }
 }
+/* Décollage façon super-héros : prise d'élan, inclinaison, puis envol vers la droite */
+.mascot-fly { position: relative; }
+.is-flying .mascot-fly {
+  animation: mascot-takeoff 1.15s cubic-bezier(0.55, 0, 0.75, 0.2) forwards;
+}
+.is-flying .mascot-float,
+.is-flying .mascot-sway { animation-play-state: paused; }
+.is-flying .mascot-bubble {
+  animation: mascot-bubble-out 0.3s ease-in forwards;
+}
+.is-flying .mascot-fly::before {
+  content: "";
+  position: absolute;
+  top: 35%;
+  right: 70%;
+  width: 140px;
+  height: 46px;
+  background: repeating-linear-gradient(180deg, transparent 0 8px, #7db8b4 8px 11px);
+  border-radius: 999px;
+  opacity: 0;
+  animation: mascot-trail 1.15s ease-out forwards;
+}
+@keyframes mascot-takeoff {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  18% { transform: translate(-6px, 14px) rotate(-6deg) scale(1.02, 0.94); }
+  38% { transform: translate(10px, -18px) rotate(55deg) scale(1); }
+  100% { transform: translate(120vw, -55vh) rotate(70deg) scale(0.8); }
+}
+@keyframes mascot-trail {
+  0%, 30% { opacity: 0; }
+  45% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+@keyframes mascot-bubble-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-8px) scale(0.9); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .is-flying .mascot-fly, .is-flying .mascot-fly::before { animation: none; }
   .mascot-roll, .mascot-float, .mascot-sway, .mascot-bubble { animation: none; transform: none; opacity: 1; }
 }
 @media (max-height: 700px) {
