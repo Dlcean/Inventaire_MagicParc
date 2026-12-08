@@ -11,7 +11,7 @@ export async function GET() {
   return ok({ unlocked, configured: Boolean(adminCode()) });
 }
 
-/** POST { password } → déverrouille l'onglet Bon Cadeau (cookie de session). */
+/** POST { password } → déverrouille l'onglet Bons Cadeaux (cookie de session). */
 export async function POST(req: Request) {
   const code = adminCode();
   if (!code) return fail("Le mot de passe administrateur n'est pas configuré (variable ADMIN_CODE dans Vercel).", 503);

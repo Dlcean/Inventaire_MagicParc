@@ -45,7 +45,7 @@ export async function hasValidAccess(cookieValue: string | undefined) {
   return safeEqual(cookieValue, await accessToken(code));
 }
 
-/* ---------- Accès administrateur (onglet Bon Cadeau) ----------
+/* ---------- Accès administrateur (onglet Bons Cadeaux) ----------
  * Mot de passe DISTINCT du code d'équipe : variable ADMIN_CODE dans Vercel.
  * Le code d'équipe ne donne jamais accès aux bons cadeaux.
  */

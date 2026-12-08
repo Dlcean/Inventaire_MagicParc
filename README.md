@@ -51,7 +51,7 @@ Onglet `/objets-trouves`, accessible avec le code d'équipe. Chaque fiche : phot
 - Filtres Tous / Perdus / Récupérés, recherche par objet ou par personne.
 - Données en base (table `lost_items`), photos sur Vercel Blob.
 
-## Onglet « Bon Cadeau » (administrateur)
+## Onglet « Bons Cadeaux » (administrateur)
 Onglet séparé (`/bons-cadeaux`) pour gérer les bons cadeaux : nom, nombre, valeur unitaire en CHF, emplacement de stockage, notes. Totaux (nombre de bons, valeur totale) en haut de page. Données en base (table `gift_cards`), partagées entre tous les appareils.
 
 - Protégé par un **mot de passe administrateur distinct** : variable `ADMIN_CODE` dans Vercel (le code d'équipe `ACCESS_CODE` ne l'ouvre pas).

@@ -6,7 +6,7 @@ type Tab = "inventaire" | "objets" | "bons";
 const TABS: { id: Tab; href: string; icon: string; label: string; locked?: boolean }[] = [
   { id: "inventaire", href: "/", icon: "📦", label: "Inventaire" },
   { id: "objets", href: "/objets-trouves", icon: "🧳", label: "Objets trouvés" },
-  { id: "bons", href: "/bons-cadeaux", icon: "🎁", label: "Bon Cadeau", locked: true },
+  { id: "bons", href: "/bons-cadeaux", icon: "🎁", label: "Bons Cadeaux", locked: true },
 ];
 
 export function Header({
@@ -53,10 +53,11 @@ export function Header({
               >
                 <span aria-hidden className="text-lg leading-none">
                   {t.icon}
+                  {t.locked && <span className="ml-0.5 text-xs align-top">🔒</span>}
                 </span>
-                <span className="mt-0.5">
+                <span className="mt-0.5 whitespace-nowrap">
                   {t.label}
-                  {t.locked && <span aria-label=" (protégé)"> 🔒</span>}
+                  {t.locked && <span className="sr-only"> (protégé par mot de passe)</span>}
                 </span>
               </Link>
             );
