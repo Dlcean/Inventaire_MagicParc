@@ -43,6 +43,14 @@ L'app est protégée par un **code d'accès commun** à l'équipe. Sans le code,
 
 Le mécanisme est dans `lib/auth.ts` + `middleware.ts` + `app/api/acces/route.ts`.
 
+## Onglet « Bon Cadeau » (administrateur)
+Onglet séparé (`/bons-cadeaux`) pour gérer les bons cadeaux : nom, nombre, valeur unitaire en CHF, emplacement de stockage, notes. Totaux (nombre de bons, valeur totale) en haut de page. Données en base (table `gift_cards`), partagées entre tous les appareils.
+
+- Protégé par un **mot de passe administrateur distinct** : variable `ADMIN_CODE` dans Vercel (le code d'équipe `ACCESS_CODE` ne l'ouvre pas).
+- Vérifié côté serveur à chaque appel (`lib/admin-guard.ts`) : sans mot de passe admin, l'API répond 403.
+- Se reverrouille en quittant l'onglet, avec le bouton « Verrouiller » et à la fermeture de l'app.
+- Pour changer le mot de passe : modifier `ADMIN_CODE` dans Vercel puis redéployer.
+
 ## Développement local
 ```bash
 npm install

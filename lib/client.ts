@@ -1,5 +1,6 @@
 "use client";
 import type { Item } from "./types";
+import type { GiftCard } from "./giftcards";
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
@@ -9,7 +10,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     throw new Error("Pas de connexion. Vérifiez le réseau et réessayez.");
   }
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && url !== "/api/acces") {
+  if (res.status === 401 && url !== "/api/acces" && url !== "/api/admin") {
     const here = window.location.pathname + window.location.search;
     window.location.href = "/connexion" + (here === "/" ? "" : `?suite=${encodeURIComponent(here)}`);
   }
@@ -25,6 +26,19 @@ const json = (method: string, body: unknown): RequestInit => ({
 
 export const access = {
   enter: (code: string) => request<{ ok: true }>("/api/acces", json("POST", { code })),
+};
+
+export const admin = {
+  status: () => request<{ unlocked: boolean; configured: boolean }>("/api/admin"),
+  unlock: (password: string) => request<{ unlocked: boolean }>("/api/admin", json("POST", { password })),
+  lock: () => request<{ unlocked: boolean }>("/api/admin", { method: "DELETE" }),
+};
+
+export const bons = {
+  list: () => request<GiftCard[]>("/api/bons"),
+  create: (d: Partial<GiftCard>) => request<GiftCard>("/api/bons", json("POST", d)),
+  update: (id: string, d: Partial<GiftCard>) => request<GiftCard>(`/api/bons/${id}`, json("PATCH", d)),
+  remove: (id: string) => request<{ deleted: boolean }>(`/api/bons/${id}`, { method: "DELETE" }),
 };
 
 export const api = {

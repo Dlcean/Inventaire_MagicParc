@@ -78,7 +78,7 @@ export default function InventoryPage() {
 
   return (
     <>
-      <Header />
+      <Header tab="inventaire" />
       <main className="mx-auto max-w-3xl px-3 pb-32 pt-4">
         <div className="relative">
           <input

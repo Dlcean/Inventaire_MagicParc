@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { ACCESS_COOKIE, accessCode, accessToken, safeEqual } from "@/lib/auth";
+import { ACCESS_COOKIE, ADMIN_COOKIE, accessCode, accessToken, safeEqual } from "@/lib/auth";
 import { ok, fail } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +31,8 @@ export async function POST(req: Request) {
 
 /** DELETE → retire l'accès sur cet appareil. */
 export async function DELETE() {
-  (await cookies()).delete(ACCESS_COOKIE);
+  const jar = await cookies();
+  jar.delete(ACCESS_COOKIE);
+  jar.delete(ADMIN_COOKIE);
   return ok({ ok: true });
 }

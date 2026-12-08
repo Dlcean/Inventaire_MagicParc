@@ -17,3 +17,15 @@ CREATE INDEX IF NOT EXISTS items_updated_at_idx ON items (updated_at DESC);
 -- Mise à jour d'une base existante
 ALTER TABLE items ADD COLUMN IF NOT EXISTS event TEXT;
 ALTER TABLE items ADD COLUMN IF NOT EXISTS note TEXT;
+
+-- Bons cadeaux (onglet protégé par le mot de passe administrateur)
+CREATE TABLE IF NOT EXISTS gift_cards (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,                                  -- nom de l'article / du bon
+  quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+  value_chf NUMERIC(10,2) CHECK (value_chf >= 0),      -- valeur unitaire en CHF
+  location TEXT,                                       -- emplacement de stockage
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);

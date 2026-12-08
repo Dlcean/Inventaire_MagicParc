@@ -38,6 +38,16 @@ export function ensureSchema() {
       await db`CREATE INDEX IF NOT EXISTS items_department_idx ON items (department)`;
       await db`ALTER TABLE items ADD COLUMN IF NOT EXISTS event TEXT`;
       await db`ALTER TABLE items ADD COLUMN IF NOT EXISTS note TEXT`;
+      await db`CREATE TABLE IF NOT EXISTS gift_cards (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        name TEXT NOT NULL,
+        quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+        value_chf NUMERIC(10,2) CHECK (value_chf >= 0),
+        location TEXT,
+        notes TEXT,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      )`;
     })().catch((e) => {
       schemaReady = null;
       throw e;

@@ -44,3 +44,24 @@ export async function hasValidAccess(cookieValue: string | undefined) {
   if (!code || !cookieValue) return false;
   return safeEqual(cookieValue, await accessToken(code));
 }
+
+/* ---------- Accès administrateur (onglet Bon Cadeau) ----------
+ * Mot de passe DISTINCT du code d'équipe : variable ADMIN_CODE dans Vercel.
+ * Le code d'équipe ne donne jamais accès aux bons cadeaux.
+ */
+export const ADMIN_COOKIE = "imp_admin";
+
+export function adminCode(): string | null {
+  const c = process.env.ADMIN_CODE?.trim();
+  return c ? c : null;
+}
+
+export async function adminToken(code: string) {
+  return hmacHex(code, "inventaire-magic-parc:admin:v1");
+}
+
+export async function hasValidAdmin(cookieValue: string | undefined) {
+  const code = adminCode();
+  if (!code || !cookieValue) return false;
+  return safeEqual(cookieValue, await adminToken(code));
+}
