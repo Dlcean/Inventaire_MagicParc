@@ -60,6 +60,10 @@ export function ensureSchema() {
         updated_at TIMESTAMPTZ DEFAULT NOW()
       )`;
       await db`ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS returned_phone TEXT`;
+      await db`ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_contacted BOOLEAN NOT NULL DEFAULT FALSE`;
+      await db`ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_first_name TEXT`;
+      await db`ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_last_name TEXT`;
+      await db`ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_phone TEXT`;
       await db`ALTER TABLE items ADD COLUMN IF NOT EXISTS event TEXT`;
       await db`ALTER TABLE items ADD COLUMN IF NOT EXISTS note TEXT`;
       await db`CREATE TABLE IF NOT EXISTS gift_cards (

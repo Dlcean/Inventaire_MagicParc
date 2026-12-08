@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { api } from "@/lib/client";
 import { compressImage } from "@/lib/image";
-import { todayCH, type LostItem } from "@/lib/lostitems";
+import { PHONE_RE, todayCH, type LostItem } from "@/lib/lostitems";
 import { PhotoPicker } from "./PhotoPicker";
 import { useToast } from "./Toast";
 
@@ -12,7 +12,17 @@ const input =
 
 export type LostItemDraft = Pick<
   LostItem,
-  "name" | "photo_url" | "found_date" | "returned_date" | "returned_first_name" | "returned_last_name" | "returned_phone"
+  | "name"
+  | "photo_url"
+  | "found_date"
+  | "returned_date"
+  | "returned_first_name"
+  | "returned_last_name"
+  | "returned_phone"
+  | "owner_contacted"
+  | "owner_first_name"
+  | "owner_last_name"
+  | "owner_phone"
 >;
 
 export function LostItemForm({
@@ -31,6 +41,10 @@ export function LostItemForm({
   const [firstName, setFirstName] = useState(initial?.returned_first_name ?? "");
   const [lastName, setLastName] = useState(initial?.returned_last_name ?? "");
   const [phone, setPhone] = useState(initial?.returned_phone ?? "");
+  const [contacted, setContacted] = useState(initial?.owner_contacted ?? false);
+  const [ownerFirst, setOwnerFirst] = useState(initial?.owner_first_name ?? "");
+  const [ownerLast, setOwnerLast] = useState(initial?.owner_last_name ?? "");
+  const [ownerPhone, setOwnerPhone] = useState(initial?.owner_phone ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [photoRemoved, setPhotoRemoved] = useState(false);
   const [status, setStatus] = useState<"idle" | "upload" | "save">("idle");
@@ -42,8 +56,10 @@ export function LostItemForm({
     e.preventDefault();
     if (status !== "idle") return;
     if (!name.trim()) return setError("Indiquez le nom de l'objet.");
-    if (phone.trim() && !/^\+?[0-9 ()./-]{6,25}$/.test(phone.trim()))
+    if (phone.trim() && !PHONE_RE.test(phone.trim()))
       return setError("Numéro de téléphone invalide (chiffres, espaces et + uniquement).");
+    if (contacted && ownerPhone.trim() && !PHONE_RE.test(ownerPhone.trim()))
+      return setError("Numéro de téléphone du propriétaire invalide.");
     if (found && returned && returned < found) return setError("La date de récupération est avant la date où l'objet a été trouvé.");
     setError(null);
     try {
@@ -61,6 +77,11 @@ export function LostItemForm({
         returned_first_name: firstName.trim() || null,
         returned_last_name: lastName.trim() || null,
         returned_phone: phone.trim() || null,
+        // Coordonnées du propriétaire enregistrées uniquement si la case est cochée
+        owner_contacted: contacted,
+        owner_first_name: contacted ? ownerFirst.trim() || null : null,
+        owner_last_name: contacted ? ownerLast.trim() || null : null,
+        owner_phone: contacted ? ownerPhone.trim() || null : null,
       });
     } catch (err) {
       setError((err as Error).message);
@@ -101,6 +122,50 @@ export function LostItemForm({
         <label htmlFor="lost-found" className={label}>Trouvé le</label>
         <input id="lost-found" type="date" value={found} max={todayCH()} onChange={(e) => setFound(e.target.value)}
           className={`${input} appearance-none`} />
+      </div>
+
+      <div>
+        <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-2 border-mint bg-white px-4 py-3 active:bg-mint">
+          <input
+            id="owner-contacted"
+            type="checkbox"
+            checked={contacted}
+            onChange={(e) => setContacted(e.target.checked)}
+            className="size-6 shrink-0 accent-teal"
+          />
+          <span className="font-semibold text-forest">Nous avons été contactés par le propriétaire de l&apos;objet</span>
+        </label>
+        {contacted && (
+          <fieldset className="mt-3 space-y-4 rounded-2xl border-2 border-sage bg-white/60 p-4" id="owner-section">
+            <legend className="px-1 text-sm font-bold uppercase tracking-wide text-pine">Personne qui nous a contactés</legend>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="owner-first" className={label}>Prénom</label>
+                <input id="owner-first" value={ownerFirst} onChange={(e) => setOwnerFirst(e.target.value)} maxLength={80}
+                  autoComplete="off" autoCapitalize="words" className={input} />
+              </div>
+              <div>
+                <label htmlFor="owner-last" className={label}>Nom</label>
+                <input id="owner-last" value={ownerLast} onChange={(e) => setOwnerLast(e.target.value)} maxLength={80}
+                  autoComplete="off" autoCapitalize="words" className={input} />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="owner-phone" className={label}>Numéro de téléphone</label>
+              <div className="flex gap-2">
+                <input id="owner-phone" type="tel" inputMode="tel" autoComplete="off" value={ownerPhone} maxLength={25}
+                  onChange={(e) => setOwnerPhone(e.target.value.replace(/[^0-9+ ()./-]/g, ""))}
+                  placeholder="Ex. 079 123 45 67" className={input} />
+                {initial?.owner_phone && ownerPhone.trim() === initial.owner_phone && (
+                  <a href={`tel:${ownerPhone.replace(/[^0-9+]/g, "")}`}
+                    className="grid h-14 shrink-0 place-items-center rounded-2xl bg-teal px-4 font-bold text-white active:bg-pine">
+                    📞 Appeler
+                  </a>
+                )}
+              </div>
+            </div>
+          </fieldset>
+        )}
       </div>
 
       <fieldset className="space-y-4 rounded-2xl border-2 border-mint bg-white/60 p-4">

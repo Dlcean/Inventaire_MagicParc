@@ -50,3 +50,9 @@ CREATE TABLE IF NOT EXISTS lost_items (
 
 -- Téléphone de la personne venue récupérer l'objet
 ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS returned_phone TEXT;
+
+-- Contact du propriétaire (optionnel : renseigné seulement si owner_contacted = true)
+ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_contacted BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_first_name TEXT;
+ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_last_name TEXT;
+ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_phone TEXT;

@@ -7,17 +7,32 @@ export type LostItem = {
   returned_first_name: string | null;
   returned_last_name: string | null;
   returned_phone: string | null;
+  owner_contacted: boolean; // « Nous avons été contactés par le propriétaire »
+  owner_first_name: string | null;
+  owner_last_name: string | null;
+  owner_phone: string | null;
   created_at: string;
   updated_at: string;
 };
 
 export type LostItemInput = Pick<
   LostItem,
-  "name" | "photo_url" | "found_date" | "returned_date" | "returned_first_name" | "returned_last_name" | "returned_phone"
+  | "name"
+  | "photo_url"
+  | "found_date"
+  | "returned_date"
+  | "returned_first_name"
+  | "returned_last_name"
+  | "returned_phone"
+  | "owner_contacted"
+  | "owner_first_name"
+  | "owner_last_name"
+  | "owner_phone"
 >;
 
 const clean = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const PHONE_RE = /^\+?[0-9 ()./-]{6,25}$/;
 
 function parseDate(v: unknown): string | null | "invalid" {
   const s = clean(v);
@@ -66,10 +81,28 @@ export function parseLostItem(body: Record<string, unknown>, partial = false) {
       else out[k] = v || null;
     }
   }
-  if (has("returned_phone")) {
-    const t = clean(body.returned_phone).replace(/\s+/g, " ");
-    if (t && !/^\+?[0-9 ()./-]{6,25}$/.test(t)) errors.push("Numéro de téléphone invalide (chiffres, espaces et + uniquement).");
-    else out.returned_phone = t || null;
+  for (const k of ["returned_phone", "owner_phone"] as const) {
+    if (has(k)) {
+      const t = clean(body[k]).replace(/\s+/g, " ");
+      if (t && !PHONE_RE.test(t)) errors.push("Numéro de téléphone invalide (chiffres, espaces et + uniquement).");
+      else out[k] = t || null;
+    }
+  }
+  for (const k of ["owner_first_name", "owner_last_name"] as const) {
+    if (has(k)) {
+      const v = clean(body[k]);
+      if (v.length > 80) errors.push("Nom ou prénom trop long (80 caractères max).");
+      else out[k] = v || null;
+    }
+  }
+  if (has("owner_contacted")) {
+    out.owner_contacted = body.owner_contacted === true;
+    // Case décochée : les coordonnées du propriétaire ne sont pas conservées
+    if (!out.owner_contacted) {
+      out.owner_first_name = null;
+      out.owner_last_name = null;
+      out.owner_phone = null;
+    }
   }
   if (out.found_date && out.returned_date && out.returned_date < out.found_date) {
     errors.push("La date de récupération ne peut pas être avant la date où l'objet a été trouvé.");
@@ -88,7 +121,12 @@ function toIsoDate(v: unknown): string | null {
 }
 
 export function toLostItem(row: Record<string, unknown>): LostItem {
-  return { ...(row as LostItem), found_date: toIsoDate(row.found_date), returned_date: toIsoDate(row.returned_date) };
+  return {
+    ...(row as LostItem),
+    found_date: toIsoDate(row.found_date),
+    returned_date: toIsoDate(row.returned_date),
+    owner_contacted: row.owner_contacted === true || row.owner_contacted === "t" || row.owner_contacted === "true",
+  };
 }
 
 /** « 2026-12-08 » → « 08.12.2026 » (format suisse). */

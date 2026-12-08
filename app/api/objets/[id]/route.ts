@@ -59,6 +59,10 @@ export async function PATCH(req: Request, { params }: Ctx) {
         returned_first_name = CASE WHEN ${has("returned_first_name")} THEN ${data.returned_first_name ?? null}::text ELSE returned_first_name END,
         returned_last_name  = CASE WHEN ${has("returned_last_name")}  THEN ${data.returned_last_name ?? null}::text  ELSE returned_last_name END,
         returned_phone      = CASE WHEN ${has("returned_phone")}      THEN ${data.returned_phone ?? null}::text      ELSE returned_phone END,
+        owner_contacted     = CASE WHEN ${has("owner_contacted")}     THEN ${data.owner_contacted ?? false}::boolean ELSE owner_contacted END,
+        owner_first_name    = CASE WHEN ${has("owner_first_name")}    THEN ${data.owner_first_name ?? null}::text    ELSE owner_first_name END,
+        owner_last_name     = CASE WHEN ${has("owner_last_name")}     THEN ${data.owner_last_name ?? null}::text     ELSE owner_last_name END,
+        owner_phone         = CASE WHEN ${has("owner_phone")}         THEN ${data.owner_phone ?? null}::text         ELSE owner_phone END,
         updated_at = NOW()
       WHERE id = ${id} RETURNING *`;
     const item = toLostItem(row);

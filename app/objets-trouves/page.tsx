@@ -16,6 +16,7 @@ function phoneKey(s: string) {
   else if (d.startsWith("0")) d = d.slice(1);
   return d;
 }
+const owner = (i: LostItem) => [i.owner_first_name, i.owner_last_name].filter(Boolean).join(" ");
 const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export default function LostItemsPage() {
@@ -61,6 +62,8 @@ export default function LostItemsPage() {
         (!q ||
           normalize(i.name).includes(q) ||
           normalize(`${i.returned_first_name ?? ""} ${i.returned_last_name ?? ""}`).includes(q) ||
+          normalize(`${i.owner_first_name ?? ""} ${i.owner_last_name ?? ""}`).includes(q) ||
+          (qPhone !== "" && phoneKey(i.owner_phone ?? "").includes(qPhone)) ||
           (qPhone !== "" && phoneKey(i.returned_phone ?? "").includes(qPhone)))
     );
   }, [items, filter, query]);
@@ -135,6 +138,11 @@ export default function LostItemsPage() {
                       <p className={`text-sm font-bold ${back ? "text-green-800" : "text-red-800"}`}>
                         {back ? `✅ Récupéré le ${formatDateCH(i.returned_date)}${person ? ` · ${person}` : ""}` : "🔴 Encore perdu"}
                       </p>
+                      {!back && i.owner_contacted && (
+                        <p className="truncate text-sm font-semibold text-pine">
+                          ☎️ {owner(i) ? `Propriétaire : ${owner(i)}` : "Le propriétaire a contacté"}
+                        </p>
+                      )}
                     </div>
                   </Link>
                 </li>
