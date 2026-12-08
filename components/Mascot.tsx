@@ -8,7 +8,7 @@ export function Mascot({ flying = false }: { flying?: boolean }) {
   return (
     <div className={`mascot${flying ? " is-flying" : ""}`} aria-hidden="false">
       <div className="mascot-bubble" role="status">
-        Bienvenue dans l&apos;inventaire du Magic Parc!
+        Bienvenue dans l&apos;app interne du Magic Parc!
         <br />
         Bonne chance pour ta mission, capitaine!
       </div>
