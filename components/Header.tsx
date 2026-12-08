@@ -4,8 +4,8 @@ import { LogoutButton } from "./LogoutButton";
 type Tab = "inventaire" | "objets" | "bons";
 
 const TABS: { id: Tab; href: string; icon: string; label: string; locked?: boolean }[] = [
-  { id: "inventaire", href: "/", icon: "📦", label: "Inventaire" },
   { id: "objets", href: "/objets-trouves", icon: "🧳", label: "Objets trouvés" },
+  { id: "inventaire", href: "/", icon: "📦", label: "Inventaire" },
   { id: "bons", href: "/bons-cadeaux", icon: "🎁", label: "Bons Cadeaux", locked: true },
 ];
 
