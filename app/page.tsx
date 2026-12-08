@@ -96,7 +96,7 @@ export default function InventoryPage() {
           </svg>
         </div>
 
-        <div className="mt-3 grid grid-cols-3 gap-2" role="tablist" aria-label="Filtrer par département">
+        <div className="mt-3 grid grid-cols-4 gap-2" role="tablist" aria-label="Filtrer par département">
           {(["Tous", ...DEPARTMENTS] as const).map((d) => {
             const active = department === d;
             return (
@@ -105,7 +105,7 @@ export default function InventoryPage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => pickDepartment(d)}
-                className={`flex h-12 items-center justify-center gap-1.5 rounded-2xl border-2 px-1 text-sm font-semibold ${
+                className={`flex h-14 flex-col items-center justify-center rounded-2xl border-2 px-0.5 text-[13px] font-semibold leading-tight ${
                   active ? "border-pine bg-pine text-white" : "border-mint bg-white text-pine active:bg-mint"
                 }`}
               >

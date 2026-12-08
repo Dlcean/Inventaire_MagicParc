@@ -1,6 +1,12 @@
 import Link from "next/link";
 
-type Tab = "inventaire" | "bons";
+type Tab = "inventaire" | "objets" | "bons";
+
+const TABS: { id: Tab; href: string; icon: string; label: string; locked?: boolean }[] = [
+  { id: "inventaire", href: "/", icon: "📦", label: "Inventaire" },
+  { id: "objets", href: "/objets-trouves", icon: "🧳", label: "Objets trouvés" },
+  { id: "bons", href: "/bons-cadeaux", icon: "🎁", label: "Bon Cadeau", locked: true },
+];
 
 export function Header({
   title = "Inventaire Magic Parc",
@@ -9,7 +15,7 @@ export function Header({
 }: {
   title?: string;
   backHref?: string;
-  /** Affiche la barre d'onglets Inventaire / Bon Cadeau avec l'onglet actif */
+  /** Affiche la barre d'onglets avec l'onglet actif */
   tab?: Tab;
 }) {
   return (
@@ -31,29 +37,30 @@ export function Header({
         <h1 className="truncate text-lg font-bold tracking-tight">{title}</h1>
       </div>
       {tab && (
-        <nav className="mx-auto grid max-w-3xl grid-cols-2 gap-2 px-3 pb-3" aria-label="Onglets">
-          <TabLink href="/" active={tab === "inventaire"}>
-            📦 Inventaire
-          </TabLink>
-          <TabLink href="/bons-cadeaux" active={tab === "bons"}>
-            🎁 Bon Cadeau <span aria-label="protégé">🔒</span>
-          </TabLink>
+        <nav className="mx-auto grid max-w-3xl grid-cols-3 gap-2 px-3 pb-3" aria-label="Onglets">
+          {TABS.map((t) => {
+            const active = t.id === tab;
+            return (
+              <Link
+                key={t.id}
+                href={t.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex h-14 flex-col items-center justify-center rounded-xl text-[13px] font-bold leading-tight ${
+                  active ? "bg-paper text-forest" : "bg-white/10 text-mint active:bg-white/20"
+                }`}
+              >
+                <span aria-hidden className="text-lg leading-none">
+                  {t.icon}
+                </span>
+                <span className="mt-0.5">
+                  {t.label}
+                  {t.locked && <span aria-label=" (protégé)"> 🔒</span>}
+                </span>
+              </Link>
+            );
+          })}
         </nav>
       )}
     </header>
-  );
-}
-
-function TabLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={`flex h-11 items-center justify-center gap-1 rounded-xl text-sm font-bold ${
-        active ? "bg-paper text-forest" : "bg-white/10 text-mint active:bg-white/20"
-      }`}
-    >
-      {children}
-    </Link>
   );
 }

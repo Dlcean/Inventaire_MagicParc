@@ -1,4 +1,4 @@
-export const DEPARTMENTS = ["Opérations", "Activités", "F&B", "Events", "Autre"] as const;
+export const DEPARTMENTS = ["Opérations", "Activités", "F&B", "Events", "Technique", "Autre"] as const;
 export type Department = (typeof DEPARTMENTS)[number];
 
 export function isDepartment(v: unknown): v is Department {

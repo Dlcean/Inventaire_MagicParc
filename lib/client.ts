@@ -1,6 +1,7 @@
 "use client";
 import type { Item } from "./types";
 import type { GiftCard } from "./giftcards";
+import type { LostItem } from "./lostitems";
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
@@ -39,6 +40,14 @@ export const bons = {
   create: (d: Partial<GiftCard>) => request<GiftCard>("/api/bons", json("POST", d)),
   update: (id: string, d: Partial<GiftCard>) => request<GiftCard>(`/api/bons/${id}`, json("PATCH", d)),
   remove: (id: string) => request<{ deleted: boolean }>(`/api/bons/${id}`, { method: "DELETE" }),
+};
+
+export const objets = {
+  list: () => request<LostItem[]>("/api/objets"),
+  get: (id: string) => request<LostItem>(`/api/objets/${id}`),
+  create: (d: Partial<LostItem>) => request<LostItem>("/api/objets", json("POST", d)),
+  update: (id: string, d: Partial<LostItem>) => request<LostItem>(`/api/objets/${id}`, json("PATCH", d)),
+  remove: (id: string) => request<{ deleted: boolean }>(`/api/objets/${id}`, { method: "DELETE" }),
 };
 
 export const api = {

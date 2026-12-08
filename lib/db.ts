@@ -29,13 +29,36 @@ export function ensureSchema() {
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         name TEXT NOT NULL,
         brand TEXT,
-        department TEXT NOT NULL CHECK (department IN ('Opérations', 'Activités', 'F&B', 'Events', 'Autre')),
+        department TEXT NOT NULL CHECK (department IN ('Opérations', 'Activités', 'F&B', 'Events', 'Technique', 'Autre')),
         quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),
         photo_url TEXT,
         created_at TIMESTAMPTZ DEFAULT NOW(),
         updated_at TIMESTAMPTZ DEFAULT NOW()
       )`;
       await db`CREATE INDEX IF NOT EXISTS items_department_idx ON items (department)`;
+      // Ajout du département « Technique » sur une base existante (une seule fois)
+      await db`DO $$ BEGIN
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conname = 'items_department_check' AND pg_get_constraintdef(oid) LIKE '%Technique%'
+        ) THEN
+          ALTER TABLE items DROP CONSTRAINT IF EXISTS items_department_check;
+          ALTER TABLE items ADD CONSTRAINT items_department_check
+            CHECK (department IN ('Opérations', 'Activités', 'F&B', 'Events', 'Technique', 'Autre'));
+        END IF;
+      EXCEPTION WHEN duplicate_object THEN NULL;
+      END $$`;
+      await db`CREATE TABLE IF NOT EXISTS lost_items (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        name TEXT NOT NULL,
+        photo_url TEXT,
+        found_date DATE,
+        returned_date DATE,
+        returned_first_name TEXT,
+        returned_last_name TEXT,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      )`;
       await db`ALTER TABLE items ADD COLUMN IF NOT EXISTS event TEXT`;
       await db`ALTER TABLE items ADD COLUMN IF NOT EXISTS note TEXT`;
       await db`CREATE TABLE IF NOT EXISTS gift_cards (

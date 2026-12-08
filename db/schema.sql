@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS items (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL,
   brand TEXT,
-  department TEXT NOT NULL CHECK (department IN ('Opérations', 'Activités', 'F&B', 'Events', 'Autre')),
+  department TEXT NOT NULL CHECK (department IN ('Opérations', 'Activités', 'F&B', 'Events', 'Technique', 'Autre')),
   quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),
   photo_url TEXT,
   event TEXT,                 -- évènement lié (optionnel, saisi librement)
@@ -26,6 +26,24 @@ CREATE TABLE IF NOT EXISTS gift_cards (
   value_chf NUMERIC(10,2) CHECK (value_chf >= 0),      -- valeur unitaire en CHF
   location TEXT,                                       -- emplacement de stockage
   notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Département « Technique » sur une base existante
+ALTER TABLE items DROP CONSTRAINT IF EXISTS items_department_check;
+ALTER TABLE items ADD CONSTRAINT items_department_check
+  CHECK (department IN ('Opérations', 'Activités', 'F&B', 'Events', 'Technique', 'Autre'));
+
+-- Objets trouvés
+CREATE TABLE IF NOT EXISTS lost_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  photo_url TEXT,
+  found_date DATE,              -- date où l'objet a été trouvé
+  returned_date DATE,           -- date de récupération (NULL = encore perdu)
+  returned_first_name TEXT,     -- personne venue le récupérer
+  returned_last_name TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
