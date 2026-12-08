@@ -1,5 +1,5 @@
 import "server-only";
-import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
+import { neon, neonConfig, type NeonQueryFunction } from "@neondatabase/serverless";
 import { dbEnv, ConfigError } from "./env";
 
 let client: NeonQueryFunction<false, false> | null = null;
@@ -13,6 +13,8 @@ export function sql() {
       throw new ConfigError(
         "Base de données non connectée : dans Vercel, Storage → Neon → Connect Project, puis redéployez."
       );
+    // Développement/tests en local : proxy HTTP compatible Neon devant un Postgres local
+    if (process.env.NEON_FETCH_ENDPOINT) neonConfig.fetchEndpoint = process.env.NEON_FETCH_ENDPOINT;
     client = neon(env.value);
   }
   return client;
