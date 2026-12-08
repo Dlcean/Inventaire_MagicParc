@@ -17,15 +17,3 @@ export function serverError(e: unknown) {
   if (/blob/i.test(msg)) return fail("Stockage des photos : " + msg, 500);
   return fail("Erreur serveur : " + msg, 500);
 }
-
-/** Renvoie l'utilisateur connecté, ou une réponse 401 à retourner telle quelle. */
-export async function requireUser() {
-  const { getUser } = await import("./session");
-  const user = await getUser();
-  return user ? { user, denied: null } : { user: null, denied: fail("Session expirée. Reconnectez-vous.", 401) };
-}
-
-export async function readJson(req: Request): Promise<Record<string, unknown> | null> {
-  const body = await req.json().catch(() => null);
-  return body && typeof body === "object" ? (body as Record<string, unknown>) : null;
-}

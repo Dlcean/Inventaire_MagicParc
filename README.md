@@ -33,23 +33,15 @@ Ensuite, chaque `git push` sur `main` redéploie automatiquement.
 - **iPhone (Safari)** : ouvrir l'URL → bouton Partager → *Sur l'écran d'accueil*.
 - **Android (Chrome)** : ouvrir l'URL → menu ⋮ → *Installer l'application*.
 
-## Comptes et connexion
-Chaque personne crée son compte avec son **email + mot de passe** (8 caractères minimum) sur `/inscription`, puis se connecte sur `/connexion`. Sans session, toutes les pages redirigent vers la connexion et les API répondent 401.
+## Accès : lien + code secret
+L'app est protégée par un **code d'accès commun** à l'équipe. Sans le code, toutes les pages renvoient vers `/connexion` et les API répondent 401.
 
-| Fonction | Où |
-|---|---|
-| Créer un compte | `/inscription` |
-| Se connecter | `/connexion` (session de 30 jours) |
-| Se déconnecter / changer de mot de passe | icône 👤 en haut à droite → `/compte` |
-| Mot de passe oublié | `/mot-de-passe-oublie` → lien par email, valable 1 h, usage unique |
+- Le code est défini dans Vercel → *Settings → Environment Variables* → `ACCESS_CODE` (Production + Preview), puis *Redeploy*. Il n'est jamais écrit dans le code source (le dépôt est public).
+- Une fois le code saisi, le téléphone reste autorisé 180 jours (cookie signé, `httpOnly`).
+- **Changer le code** dans Vercel (+ redéploiement) déconnecte immédiatement tous les appareils.
+- Tant que `ACCESS_CODE` n'est pas défini, personne ne peut entrer (l'app reste fermée).
 
-Sécurité : mots de passe hachés (scrypt), cookie `httpOnly`, blocage 15 min après 8 essais ratés, 3 demandes de réinitialisation max par heure, toutes les sessions fermées après une réinitialisation.
-
-**Emails de réinitialisation** : à configurer dans Vercel → *Settings → Environment Variables* (voir `.env.example`) :
-- soit `RESEND_API_KEY` + `EMAIL_FROM` (resend.com, domaine vérifié),
-- soit `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` + `EMAIL_FROM` (votre boîte mail existante).
-
-Optionnel : `ALLOWED_EMAIL_DOMAINS=magicparc.ch` pour réserver l'inscription aux adresses de l'entreprise.
+Le mécanisme est dans `lib/auth.ts` + `middleware.ts` + `app/api/acces/route.ts`.
 
 ## Développement local
 ```bash

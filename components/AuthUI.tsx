@@ -22,30 +22,6 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
   );
 }
 
-export function EmailField({ value, onChange, autoFocus }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
-  return (
-    <div>
-      <label htmlFor="email" className={fieldLabel}>
-        Email
-      </label>
-      <input
-        id="email"
-        type="email"
-        inputMode="email"
-        autoComplete="email"
-        autoCapitalize="none"
-        spellCheck={false}
-        autoFocus={autoFocus}
-        required
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="prenom.nom@exemple.ch"
-        className={fieldInput}
-      />
-    </div>
-  );
-}
-
 export function PasswordField({
   id,
   label,

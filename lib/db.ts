@@ -36,29 +36,6 @@ export function ensureSchema() {
         updated_at TIMESTAMPTZ DEFAULT NOW()
       )`;
       await db`CREATE INDEX IF NOT EXISTS items_department_idx ON items (department)`;
-      await db`CREATE TABLE IF NOT EXISTS users (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        email TEXT NOT NULL UNIQUE,
-        password_hash TEXT NOT NULL,
-        created_at TIMESTAMPTZ DEFAULT NOW(),
-        updated_at TIMESTAMPTZ DEFAULT NOW()
-      )`;
-      await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_logins INTEGER NOT NULL DEFAULT 0`;
-      await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ`;
-      await db`CREATE TABLE IF NOT EXISTS sessions (
-        token_hash TEXT PRIMARY KEY,
-        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        expires_at TIMESTAMPTZ NOT NULL,
-        created_at TIMESTAMPTZ DEFAULT NOW()
-      )`;
-      await db`CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id)`;
-      await db`CREATE TABLE IF NOT EXISTS password_resets (
-        token_hash TEXT PRIMARY KEY,
-        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        expires_at TIMESTAMPTZ NOT NULL,
-        used_at TIMESTAMPTZ,
-        created_at TIMESTAMPTZ DEFAULT NOW()
-      )`;
     })().catch((e) => {
       schemaReady = null;
       throw e;
