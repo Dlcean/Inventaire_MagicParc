@@ -5,6 +5,7 @@ import { AuthShell, PasswordField, SubmitButton, FormError } from "@/components/
 import { access } from "@/lib/client";
 import { SESSION_FLAG } from "@/lib/auth";
 import { Mascot } from "@/components/Mascot";
+import { Fireworks } from "@/components/Fireworks";
 
 function safeNext(v: string | null) {
   return v && v.startsWith("/") && !v.startsWith("//") ? v : "/";
@@ -31,7 +32,7 @@ function CodeForm({ onFlyAway }: { onFlyAway: () => void }) {
       setSuccess(true);
       onFlyAway();
       const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      setTimeout(() => window.location.replace(next), reduce ? 0 : 1150);
+      setTimeout(() => window.location.replace(next), reduce ? 0 : 1900);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -56,6 +57,7 @@ export default function AccessPage() {
       subtitle="Saisissez le code d'accès pour ouvrir l'inventaire."
       hero={<Mascot flying={flying} />}
     >
+      <Fireworks active={flying} />
       <Suspense>
         <CodeForm onFlyAway={() => setFlying(true)} />
       </Suspense>

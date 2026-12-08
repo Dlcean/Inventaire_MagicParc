@@ -10,7 +10,7 @@ export function Mascot({ flying = false }: { flying?: boolean }) {
       <div className="mascot-bubble" role="status">
         Bienvenue dans l&apos;inventaire du Magic Parc!
         <br />
-        Bonne chance pour ta mission, capitaine
+        Bonne chance pour ta mission, capitaine!
       </div>
       <div className="mascot-fly">
         <div className="mascot-roll">
