@@ -50,17 +50,24 @@ export function LostItemForm({
   const [status, setStatus] = useState<"idle" | "upload" | "save">("idle");
   const [error, setError] = useState<string | null>(null);
 
-  const isReturned = Boolean(returned);
+  // Section « Récupération » visible seulement si la case est cochée
+  const [isReturned, setIsReturned] = useState(Boolean(initial?.returned_date));
+
+  function toggleReturned(checked: boolean) {
+    setIsReturned(checked);
+    if (checked && !returned) setReturned(todayCH()); // date du jour proposée
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (status !== "idle") return;
     if (!name.trim()) return setError("Indiquez le nom de l'objet.");
-    if (phone.trim() && !PHONE_RE.test(phone.trim()))
+    if (isReturned && phone.trim() && !PHONE_RE.test(phone.trim()))
       return setError("Numéro de téléphone invalide (chiffres, espaces et + uniquement).");
     if (contacted && ownerPhone.trim() && !PHONE_RE.test(ownerPhone.trim()))
       return setError("Numéro de téléphone du propriétaire invalide.");
-    if (found && returned && returned < found) return setError("La date de récupération est avant la date où l'objet a été trouvé.");
+    if (isReturned && !returned) return setError("Indiquez la date de récupération.");
+    if (isReturned && found && returned && returned < found) return setError("La date de récupération est avant la date où l'objet a été trouvé.");
     setError(null);
     try {
       let photo_url: string | null = photoRemoved ? null : (initial?.photo_url ?? null);
@@ -73,10 +80,11 @@ export function LostItemForm({
         name: name.trim(),
         photo_url,
         found_date: found || null,
-        returned_date: returned || null,
-        returned_first_name: firstName.trim() || null,
-        returned_last_name: lastName.trim() || null,
-        returned_phone: phone.trim() || null,
+        // Case « L'objet a été récupéré » décochée : rien n'est enregistré pour la récupération
+        returned_date: isReturned ? returned || null : null,
+        returned_first_name: isReturned ? firstName.trim() || null : null,
+        returned_last_name: isReturned ? lastName.trim() || null : null,
+        returned_phone: isReturned ? phone.trim() || null : null,
         // Coordonnées du propriétaire enregistrées uniquement si la case est cochée
         owner_contacted: contacted,
         owner_first_name: contacted ? ownerFirst.trim() || null : null,
@@ -168,26 +176,26 @@ export function LostItemForm({
         )}
       </div>
 
-      <fieldset className="space-y-4 rounded-2xl border-2 border-mint bg-white/60 p-4">
+      <div>
+        <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-2 border-mint bg-white px-4 py-3 active:bg-mint">
+          <input
+            id="returned-check"
+            type="checkbox"
+            checked={isReturned}
+            onChange={(e) => toggleReturned(e.target.checked)}
+            className="size-6 shrink-0 accent-teal"
+          />
+          <span className="font-semibold text-forest">L&apos;objet a été récupéré</span>
+        </label>
+        {isReturned && (
+      <fieldset id="returned-section" className="mt-3 space-y-4 rounded-2xl border-2 border-sage bg-white/60 p-4">
         <legend className="px-1 text-sm font-bold uppercase tracking-wide text-pine">Récupération</legend>
         <div>
           <label htmlFor="lost-returned" className={label}>Récupéré le</label>
           <div className="flex gap-2">
             <input id="lost-returned" type="date" value={returned} min={found || undefined} max={todayCH()}
               onChange={(e) => setReturned(e.target.value)} className={`${input} appearance-none`} />
-            {returned && (
-              <button type="button" onClick={() => setReturned("")} aria-label="Effacer la date de récupération"
-                className="h-14 shrink-0 rounded-2xl border-2 border-mint bg-white px-3 font-semibold text-pine active:bg-mint">
-                Effacer
-              </button>
-            )}
           </div>
-          {!returned && (
-            <button type="button" onClick={() => setReturned(todayCH())}
-              className="mt-2 text-sm font-semibold text-teal underline underline-offset-4">
-              Récupéré aujourd&apos;hui
-            </button>
-          )}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -217,6 +225,8 @@ export function LostItemForm({
         </div>
         <p className="text-sm text-sage">Personne venue récupérer l&apos;objet (pour la recontacter si besoin).</p>
       </fieldset>
+        )}
+      </div>
 
       {error && <p role="alert" className="rounded-2xl border-2 border-pine bg-white px-4 py-3 font-semibold text-pine">⚠ {error}</p>}
 
