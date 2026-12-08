@@ -1,5 +1,6 @@
 import "server-only";
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
+import { dbEnv, ConfigError } from "./env";
 
 let client: NeonQueryFunction<false, false> | null = null;
 let schemaReady: Promise<void> | null = null;
@@ -7,9 +8,12 @@ let schemaReady: Promise<void> | null = null;
 /** Client SQL (connexion HTTP Neon, adaptée au serverless Vercel). */
 export function sql() {
   if (!client) {
-    const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-    if (!url) throw new Error("DATABASE_URL n'est pas configurée");
-    client = neon(url);
+    const env = dbEnv();
+    if (!env)
+      throw new ConfigError(
+        "Base de données non connectée : dans Vercel, Storage → Neon → Connect Project, puis redéployez."
+      );
+    client = neon(env.value);
   }
   return client;
 }

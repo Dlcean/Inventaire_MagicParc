@@ -1,5 +1,6 @@
 import { put } from "@vercel/blob";
 import { ok, fail, serverError } from "@/lib/api";
+import { blobEnv } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,12 @@ const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
 /** POST /api/upload — multipart/form-data { file } → { url } */
 export async function POST(req: Request) {
   try {
+    const token = blobEnv();
+    if (!token)
+      return fail(
+        "Stockage des photos non connecté : dans Vercel, Storage → Blob → Connect Project, puis redéployez.",
+        500
+      );
     const form = await req.formData().catch(() => null);
     const file = form?.get("file");
     if (!(file instanceof File)) return fail("Aucune photo reçue.");
@@ -21,6 +28,7 @@ export async function POST(req: Request) {
       addRandomSuffix: true,
       contentType: file.type,
       cacheControlMaxAge: 60 * 60 * 24 * 365,
+      token: token.value,
     });
     return ok({ url: blob.url }, 201);
   } catch (e) {

@@ -2,6 +2,7 @@ import { del } from "@vercel/blob";
 import { sql, ensureSchema } from "@/lib/db";
 import { parseItem } from "@/lib/validate";
 import { ok, fail, serverError, UUID_RE } from "@/lib/api";
+import { blobEnv } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,8 @@ type Ctx = { params: Promise<{ id: string }> };
 async function deleteBlob(url: string | null | undefined) {
   if (!url) return;
   try {
-    await del(url);
+    const token = blobEnv();
+    if (token) await del(url, { token: token.value });
   } catch (e) {
     console.warn("Suppression photo impossible :", e);
   }

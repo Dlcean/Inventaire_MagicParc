@@ -11,5 +11,5 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   // Le manifest, le service worker et les icônes restent publics pour l'installation PWA.
-  matcher: ["/((?!_next/static|_next/image|icons/|manifest.webmanifest|sw.js|favicon.ico|icon.png).*)"],
+  matcher: ["/((?!_next/static|_next/image|icons/|manifest.webmanifest|sw.js|favicon.ico|icon.png|api/diagnostic).*)"],
 };
