@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { ACCESS_COOKIE, ACCESS_DAYS, accessCode, accessToken, safeEqual } from "@/lib/auth";
+import { ACCESS_COOKIE, accessCode, accessToken, safeEqual } from "@/lib/auth";
 import { ok, fail } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,8 @@ export async function POST(req: Request) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: ACCESS_DAYS * 86400,
+    // Pas de maxAge : cookie de session, supprimé à la fermeture du navigateur / de l'app.
+    // (Complété côté client par AccessGuard, car certains navigateurs restaurent les cookies de session.)
   });
   return ok({ ok: true });
 }

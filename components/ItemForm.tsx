@@ -24,6 +24,8 @@ export function ItemForm({ initial, submitLabel, onSaved, onCancel }: Props) {
   const [brand, setBrand] = useState(initial?.brand ?? "");
   const [department, setDepartment] = useState<Department | "">(initial?.department ?? "");
   const [quantity, setQuantity] = useState(String(initial?.quantity ?? 1));
+  const [event, setEvent] = useState(initial?.event ?? "");
+  const [note, setNote] = useState(initial?.note ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [photoRemoved, setPhotoRemoved] = useState(false);
   const [status, setStatus] = useState<"idle" | "upload" | "save">("idle");
@@ -59,6 +61,8 @@ export function ItemForm({ initial, submitLabel, onSaved, onCancel }: Props) {
         department: department as Department,
         quantity: parseInt(quantity, 10),
         photo_url,
+        event: event.trim() || null,
+        note: note.trim() || null,
       };
       const saved = initial ? await api.update(initial.id, payload) : await api.create(payload);
       onSaved(saved);
@@ -179,6 +183,36 @@ export function ItemForm({ initial, submitLabel, onSaved, onCancel }: Props) {
           </button>
         </div>
         {errors.quantity && <p className="mt-1 text-sm font-semibold text-pine">⚠ {errors.quantity}</p>}
+      </div>
+
+      <div>
+        <label htmlFor="event" className={label}>
+          Évènement lié <span className="font-normal normal-case text-sage">(si l&apos;article est lié à un évènement)</span>
+        </label>
+        <input
+          id="event"
+          value={event}
+          onChange={(e) => setEvent(e.target.value)}
+          placeholder="Ex. Soirée entreprise Nestlé 12.12"
+          autoComplete="off"
+          maxLength={120}
+          className={input}
+        />
+      </div>
+
+      <div>
+        <label htmlFor="note" className={label}>
+          Note <span className="font-normal normal-case text-sage">(optionnel)</span>
+        </label>
+        <textarea
+          id="note"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Ex. 2 pièces abîmées, rangé dans le local technique…"
+          rows={4}
+          maxLength={2000}
+          className="w-full resize-y rounded-2xl border-2 border-mint bg-white px-4 py-3 text-forest outline-none placeholder:text-sage focus:border-teal"
+        />
       </div>
 
       <div className="space-y-3 pt-2">

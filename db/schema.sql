@@ -5,9 +5,15 @@ CREATE TABLE IF NOT EXISTS items (
   department TEXT NOT NULL CHECK (department IN ('Opérations', 'Activités', 'F&B', 'Events', 'Autre')),
   quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),
   photo_url TEXT,
+  event TEXT,                 -- évènement lié (optionnel, saisi librement)
+  note TEXT,                  -- note libre (optionnelle)
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS items_department_idx ON items (department);
 CREATE INDEX IF NOT EXISTS items_updated_at_idx ON items (updated_at DESC);
+
+-- Mise à jour d'une base existante
+ALTER TABLE items ADD COLUMN IF NOT EXISTS event TEXT;
+ALTER TABLE items ADD COLUMN IF NOT EXISTS note TEXT;

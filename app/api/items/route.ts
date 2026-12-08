@@ -18,7 +18,7 @@ export async function GET(req: Request) {
     const rows = await sql()`
       SELECT * FROM items
       WHERE (${department}::text IS NULL OR department = ${department})
-        AND (${pattern}::text IS NULL OR name ILIKE ${pattern} OR brand ILIKE ${pattern})
+        AND (${pattern}::text IS NULL OR name ILIKE ${pattern} OR brand ILIKE ${pattern} OR event ILIKE ${pattern})
       ORDER BY lower(name) ASC
       LIMIT 2000`;
     return ok(rows);
@@ -38,8 +38,8 @@ export async function POST(req: Request) {
 
     await ensureSchema();
     const [row] = await sql()`
-      INSERT INTO items (name, brand, department, quantity, photo_url)
-      VALUES (${d.name}, ${d.brand}, ${d.department}, ${d.quantity}, ${d.photo_url})
+      INSERT INTO items (name, brand, department, quantity, photo_url, event, note)
+      VALUES (${d.name}, ${d.brand}, ${d.department}, ${d.quantity}, ${d.photo_url}, ${d.event}, ${d.note})
       RETURNING *`;
     return ok(row, 201);
   } catch (e) {

@@ -68,6 +68,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
         department = CASE WHEN ${has("department")} THEN ${data.department ?? null}::text ELSE department END,
         quantity   = CASE WHEN ${has("quantity")}   THEN ${data.quantity ?? null}::int    ELSE quantity END,
         photo_url  = CASE WHEN ${has("photo_url")}  THEN ${data.photo_url ?? null}::text  ELSE photo_url END,
+        event      = CASE WHEN ${has("event")}      THEN ${data.event ?? null}::text      ELSE event END,
+        note       = CASE WHEN ${has("note")}       THEN ${data.note ?? null}::text       ELSE note END,
         updated_at = NOW()
       WHERE id = ${id} RETURNING *`;
 

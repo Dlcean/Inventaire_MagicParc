@@ -107,6 +107,19 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
           </div>
         </dl>
 
+        {item.event && (
+          <div className="mt-3 rounded-2xl border border-mint bg-white p-3">
+            <p className="text-xs font-bold uppercase tracking-wide text-sage">Évènement lié</p>
+            <p className="mt-0.5 font-semibold text-forest">📅 {item.event}</p>
+          </div>
+        )}
+        {item.note && (
+          <div className="mt-3 rounded-2xl border border-mint bg-white p-3">
+            <p className="text-xs font-bold uppercase tracking-wide text-sage">Note</p>
+            <p className="mt-0.5 whitespace-pre-wrap break-words text-forest">{item.note}</p>
+          </div>
+        )}
+
         <div className="mt-3 flex flex-col items-center gap-3 rounded-2xl border-2 border-pine bg-white p-4">
           <span className="text-xs font-bold uppercase tracking-wide text-pine">Quantité disponible</span>
           <QuantityStepper item={item} onChange={setItem} size="lg" />

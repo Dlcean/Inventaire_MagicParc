@@ -3,6 +3,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AuthShell, PasswordField, SubmitButton, FormError } from "@/components/AuthUI";
 import { access } from "@/lib/client";
+import { SESSION_FLAG } from "@/lib/auth";
 
 function safeNext(v: string | null) {
   return v && v.startsWith("/") && !v.startsWith("//") ? v : "/";
@@ -21,6 +22,9 @@ function CodeForm() {
     setError(null);
     try {
       await access.enter(code);
+      try {
+        sessionStorage.setItem(SESSION_FLAG, "1");
+      } catch {}
       window.location.replace(next);
     } catch (err) {
       setError((err as Error).message);

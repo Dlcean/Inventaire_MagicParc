@@ -7,6 +7,8 @@ export type Item = {
   department: Department;
   quantity: number;
   photo_url: string | null;
+  event: string | null;
+  note: string | null;
   created_at: string;
   updated_at: string;
 };

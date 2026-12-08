@@ -36,6 +36,8 @@ export function ensureSchema() {
         updated_at TIMESTAMPTZ DEFAULT NOW()
       )`;
       await db`CREATE INDEX IF NOT EXISTS items_department_idx ON items (department)`;
+      await db`ALTER TABLE items ADD COLUMN IF NOT EXISTS event TEXT`;
+      await db`ALTER TABLE items ADD COLUMN IF NOT EXISTS note TEXT`;
     })().catch((e) => {
       schemaReady = null;
       throw e;

@@ -69,7 +69,10 @@ export default function InventoryPage() {
     return (items ?? []).filter(
       (i) =>
         (department === "Tous" || i.department === department) &&
-        (!q || normalize(i.name).includes(q) || normalize(i.brand ?? "").includes(q))
+        (!q ||
+          normalize(i.name).includes(q) ||
+          normalize(i.brand ?? "").includes(q) ||
+          normalize(i.event ?? "").includes(q))
     );
   }, [items, department, query]);
 
@@ -82,7 +85,7 @@ export default function InventoryPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Rechercher un nom ou une marque…"
+            placeholder="Rechercher nom, marque, évènement…"
             enterKeyHint="search"
             aria-label="Rechercher"
             className="h-14 w-full rounded-2xl border-2 border-mint bg-white pl-12 pr-4 text-forest outline-none placeholder:text-sage focus:border-teal"

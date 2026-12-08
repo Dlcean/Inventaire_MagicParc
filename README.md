@@ -37,7 +37,7 @@ Ensuite, chaque `git push` sur `main` redéploie automatiquement.
 L'app est protégée par un **code d'accès commun** à l'équipe. Sans le code, toutes les pages renvoient vers `/connexion` et les API répondent 401.
 
 - Le code est défini dans Vercel → *Settings → Environment Variables* → `ACCESS_CODE` (Production + Preview), puis *Redeploy*. Il n'est jamais écrit dans le code source (le dépôt est public).
-- Une fois le code saisi, le téléphone reste autorisé 180 jours (cookie signé, `httpOnly`).
+- Une fois le code saisi, l'accès dure **jusqu'à la fermeture de l'app ou de l'onglet** (cookie de session signé `httpOnly` + marqueur `sessionStorage` vérifié par `components/AccessGuard.tsx`). À la réouverture, le code est redemandé.
 - **Changer le code** dans Vercel (+ redéploiement) déconnecte immédiatement tous les appareils.
 - Tant que `ACCESS_CODE` n'est pas défini, personne ne peut entrer (l'app reste fermée).
 

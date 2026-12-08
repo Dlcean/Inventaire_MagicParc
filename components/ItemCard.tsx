@@ -15,7 +15,14 @@ export function ItemCard({ item, onChange }: { item: Item; onChange: (i: Item) =
         </div>
       </Link>
       <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="rounded-full bg-mint px-3 py-1 text-xs font-semibold text-pine">{item.department}</span>
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          <span className="rounded-full bg-mint px-3 py-1 text-xs font-semibold text-pine">{item.department}</span>
+          {item.event && (
+            <span className="max-w-full truncate rounded-full border border-sage px-3 py-0.5 text-xs font-semibold text-teal">
+              📅 {item.event}
+            </span>
+          )}
+        </div>
         <QuantityStepper item={item} onChange={onChange} />
       </div>
     </li>

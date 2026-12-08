@@ -1,12 +1,13 @@
 /**
  * Accès à l'application : lien + code secret commun à l'équipe.
  * Le code est défini dans Vercel (variable d'environnement ACCESS_CODE), jamais dans le code source.
- * Après saisie du bon code, le navigateur reçoit un cookie signé (HMAC du code) valable 180 jours.
+ * Après saisie du bon code, le navigateur reçoit un cookie de session signé (HMAC du code).
+ * L'accès est perdu dès que l'app / l'onglet est fermé (cookie de session + AccessGuard côté client).
  * Changer ACCESS_CODE dans Vercel déconnecte immédiatement tous les appareils.
  * Utilise uniquement l'API Web Crypto : compatible avec le middleware (Edge).
  */
 export const ACCESS_COOKIE = "imp_acces";
-export const ACCESS_DAYS = 180;
+export const SESSION_FLAG = "imp_session_ouverte"; // clé sessionStorage (effacée à la fermeture)
 
 /** Pages et API accessibles sans code. */
 const PUBLIC_PATHS = ["/connexion", "/api/acces", "/api/diagnostic"];

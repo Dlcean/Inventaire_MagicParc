@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { ToastProvider } from "@/components/Toast";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { AccessGuard } from "@/components/AccessGuard";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -28,7 +29,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fr-CH">
       <body className="min-h-dvh">
-        <ToastProvider>{children}</ToastProvider>
+        <ToastProvider>
+          <AccessGuard>{children}</AccessGuard>
+        </ToastProvider>
         <ServiceWorker />
       </body>
     </html>

@@ -6,6 +6,8 @@ export type ItemInput = {
   department: Department;
   quantity: number;
   photo_url: string | null;
+  event: string | null;
+  note: string | null;
 };
 
 const clean = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -43,6 +45,16 @@ export function parseItem(body: Record<string, unknown>, partial = false) {
     const q = Number(body.quantity);
     if (!Number.isInteger(q) || q < 0 || q > 1_000_000) errors.push("La quantité doit être un entier ≥ 0.");
     else out.quantity = q;
+  }
+  if (!partial || "event" in body) {
+    const event = clean(body.event);
+    if (event.length > 120) errors.push("Le nom de l'évènement est trop long (120 caractères max).");
+    else out.event = event || null;
+  }
+  if (!partial || "note" in body) {
+    const note = clean(body.note);
+    if (note.length > 2000) errors.push("La note est trop longue (2000 caractères max).");
+    else out.note = note || null;
   }
   if (!partial || "photo_url" in body) {
     const p = clean(body.photo_url);
