@@ -58,7 +58,7 @@ input[type="number"] {
   pointer-events: none;
 }
 .mascot-svg {
-  width: 120px;
+  width: 150px;
   height: auto;
   display: block;
   filter: drop-shadow(0 10px 12px rgba(0, 47, 41, 0.25));
@@ -127,6 +127,6 @@ input[type="number"] {
   .mascot-roll, .mascot-float, .mascot-sway, .mascot-bubble { animation: none; transform: none; opacity: 1; }
 }
 @media (max-height: 700px) {
-  .mascot-svg { width: 96px; }
+  .mascot-svg { width: 118px; }
   .mascot-bubble { font-size: 14px; padding: 10px 14px; }
 }
