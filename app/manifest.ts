@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Magic Parc",
     description: "Application interne de l’équipe Magic Parc, Rennaz",
     lang: "fr-CH",
-    start_url: "/",
+    start_url: "/objets-trouves",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
