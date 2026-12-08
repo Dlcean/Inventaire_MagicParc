@@ -1,0 +1,39 @@
+import "server-only";
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
+
+let client: NeonQueryFunction<false, false> | null = null;
+let schemaReady: Promise<void> | null = null;
+
+/** Client SQL (connexion HTTP Neon, adaptée au serverless Vercel). */
+export function sql() {
+  if (!client) {
+    const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+    if (!url) throw new Error("DATABASE_URL n'est pas configurée");
+    client = neon(url);
+  }
+  return client;
+}
+
+/** Crée la table au premier appel si elle n'existe pas (idempotent). */
+export function ensureSchema() {
+  if (!schemaReady) {
+    const db = sql();
+    schemaReady = (async () => {
+      await db`CREATE TABLE IF NOT EXISTS items (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        name TEXT NOT NULL,
+        brand TEXT,
+        department TEXT NOT NULL CHECK (department IN ('Opérations', 'Activités', 'F&B', 'Events', 'Autre')),
+        quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+        photo_url TEXT,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      )`;
+      await db`CREATE INDEX IF NOT EXISTS items_department_idx ON items (department)`;
+    })().catch((e) => {
+      schemaReady = null;
+      throw e;
+    });
+  }
+  return schemaReady;
+}

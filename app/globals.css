@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@theme {
+  --color-mint: #bddad5;   /* fond clair / accents légers */
+  --color-sage: #7db8b4;   /* éléments secondaires */
+  --color-teal: #2a7e74;   /* boutons principaux, liens */
+  --color-pine: #014c45;   /* titres, bordures fortes */
+  --color-forest: #002f29; /* texte principal, headers */
+  --color-paper: #f4f9f8;  /* fond très clair (teinte de #bddad5) */
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  @apply bg-paper text-forest antialiased;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+}
+
+/* 16px minimum sur les champs : évite le zoom automatique d'iOS */
+input, select, textarea, button {
+  font-size: 16px;
+}
+
+/* Masque les flèches des champs numériques */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@keyframes toast-in {
+  from { transform: translateY(-12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.animate-toast { animation: toast-in 180ms ease-out; }
