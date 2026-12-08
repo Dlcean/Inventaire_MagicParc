@@ -3,6 +3,7 @@ export type LostItem = {
   name: string;
   photo_url: string | null;
   found_date: string | null; // AAAA-MM-JJ
+  found_by: string | null; // employé qui a trouvé l'objet (obligatoire à la saisie)
   returned_date: string | null; // AAAA-MM-JJ ; null = encore perdu
   returned_first_name: string | null;
   returned_last_name: string | null;
@@ -20,6 +21,7 @@ export type LostItemInput = Pick<
   | "name"
   | "photo_url"
   | "found_date"
+  | "found_by"
   | "returned_date"
   | "returned_first_name"
   | "returned_last_name"
@@ -61,6 +63,12 @@ export function parseLostItem(body: Record<string, unknown>, partial = false) {
     if (!n) errors.push("Le nom de l'objet est obligatoire.");
     else if (n.length > 120) errors.push("Nom trop long (120 caractères max).");
     else out.name = n;
+  }
+  if (has("found_by")) {
+    const f = clean(body.found_by);
+    if (!f) errors.push("Indiquez l'employé qui a trouvé l'objet.");
+    else if (f.length > 80) errors.push("Nom de l'employé trop long (80 caractères max).");
+    else out.found_by = f;
   }
   if (has("photo_url")) {
     const p = clean(body.photo_url);

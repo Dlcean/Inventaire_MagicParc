@@ -44,7 +44,7 @@ L'app est protégée par un **code d'accès commun** à l'équipe. Sans le code,
 Le mécanisme est dans `lib/auth.ts` + `middleware.ts` + `app/api/acces/route.ts`.
 
 ## Onglet « Objets trouvés »
-Onglet `/objets-trouves`, accessible avec le code d'équipe. Chaque fiche : photo (appareil photo ou galerie), nom de l'objet, date où il a été trouvé, date de récupération, prénom, nom et téléphone de la personne venue le récupérer (sélecteurs de date natifs du téléphone).
+Onglet `/objets-trouves`, accessible avec le code d'équipe. Chaque fiche : photo (appareil photo ou galerie), nom de l'objet, date où il a été trouvé, employé qui l'a trouvé (obligatoire), date de récupération, prénom, nom et téléphone de la personne venue le récupérer (sélecteurs de date natifs du téléphone).
 - Case « Nous avons été contactés par le propriétaire de l'objet » : si cochée, section Prénom / Nom / Téléphone du propriétaire (enregistrée seulement si la case est cochée).
 - Case « L'objet a été récupéré » : si cochée, section Récupération (date — aujourd'hui par défaut —, prénom, nom, téléphone) ; décochée, rien n'est enregistré pour la récupération.
 - Carte **rouge** tant qu'aucune date de récupération n'est saisie, **verte** dès qu'elle l'est.

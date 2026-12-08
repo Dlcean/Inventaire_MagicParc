@@ -64,6 +64,7 @@ export function ensureSchema() {
       await db`ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_first_name TEXT`;
       await db`ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_last_name TEXT`;
       await db`ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_phone TEXT`;
+      await db`ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS found_by TEXT`;
       await db`ALTER TABLE items ADD COLUMN IF NOT EXISTS event TEXT`;
       await db`ALTER TABLE items ADD COLUMN IF NOT EXISTS note TEXT`;
       await db`CREATE TABLE IF NOT EXISTS gift_cards (

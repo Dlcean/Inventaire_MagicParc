@@ -6,6 +6,7 @@ import { PHONE_RE, todayCH, type LostItem } from "@/lib/lostitems";
 import { PhotoPicker } from "./PhotoPicker";
 import { useToast } from "./Toast";
 
+const LAST_EMPLOYEE_KEY = "imp:dernier-employe";
 const label = "mb-1.5 block text-sm font-bold uppercase tracking-wide text-pine";
 const input =
   "h-14 w-full rounded-2xl border-2 border-mint bg-white px-4 text-forest outline-none placeholder:text-sage focus:border-teal";
@@ -15,6 +16,7 @@ export type LostItemDraft = Pick<
   | "name"
   | "photo_url"
   | "found_date"
+  | "found_by"
   | "returned_date"
   | "returned_first_name"
   | "returned_last_name"
@@ -37,6 +39,16 @@ export function LostItemForm({
   const toast = useToast();
   const [name, setName] = useState(initial?.name ?? "");
   const [found, setFound] = useState(initial?.found_date ?? todayCH());
+  // Nouvel objet : on propose le dernier employé saisi sur ce téléphone
+  const [foundBy, setFoundBy] = useState(() => {
+    if (initial) return initial.found_by ?? "";
+    try {
+      return localStorage.getItem(LAST_EMPLOYEE_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const [foundByError, setFoundByError] = useState(false);
   const [returned, setReturned] = useState(initial?.returned_date ?? "");
   const [firstName, setFirstName] = useState(initial?.returned_first_name ?? "");
   const [lastName, setLastName] = useState(initial?.returned_last_name ?? "");
@@ -62,6 +74,11 @@ export function LostItemForm({
     e.preventDefault();
     if (status !== "idle") return;
     if (!name.trim()) return setError("Indiquez le nom de l'objet.");
+    if (!foundBy.trim()) {
+      setFoundByError(true);
+      document.getElementById("lost-found-by")?.focus();
+      return setError("Indiquez l'employé qui a trouvé l'objet.");
+    }
     if (isReturned && phone.trim() && !PHONE_RE.test(phone.trim()))
       return setError("Numéro de téléphone invalide (chiffres, espaces et + uniquement).");
     if (contacted && ownerPhone.trim() && !PHONE_RE.test(ownerPhone.trim()))
@@ -76,10 +93,14 @@ export function LostItemForm({
         photo_url = await api.upload(await compressImage(file));
       }
       setStatus("save");
+      try {
+        localStorage.setItem(LAST_EMPLOYEE_KEY, foundBy.trim());
+      } catch {}
       await onSave({
         name: name.trim(),
         photo_url,
         found_date: found || null,
+        found_by: foundBy.trim(),
         // Case « L'objet a été récupéré » décochée : rien n'est enregistré pour la récupération
         returned_date: isReturned ? returned || null : null,
         returned_first_name: isReturned ? firstName.trim() || null : null,
@@ -130,6 +151,27 @@ export function LostItemForm({
         <label htmlFor="lost-found" className={label}>Trouvé le</label>
         <input id="lost-found" type="date" value={found} max={todayCH()} onChange={(e) => setFound(e.target.value)}
           className={`${input} appearance-none`} />
+      </div>
+
+      <div>
+        <label htmlFor="lost-found-by" className={label}>Trouvé par (employé) *</label>
+        <input
+          id="lost-found-by"
+          value={foundBy}
+          onChange={(e) => {
+            setFoundBy(e.target.value);
+            if (e.target.value.trim()) setFoundByError(false);
+          }}
+          maxLength={80}
+          required
+          aria-required="true"
+          aria-invalid={foundByError}
+          placeholder="Prénom de l'employé"
+          autoComplete="off"
+          autoCapitalize="words"
+          className={`${input} ${foundByError ? "border-red-600 bg-red-50" : ""}`}
+        />
+        {foundByError && <p className="mt-1 text-sm font-semibold text-red-700">⚠ Champ obligatoire</p>}
       </div>
 
       <div>

@@ -56,3 +56,6 @@ ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_contacted BOOLEAN NOT NULL
 ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_first_name TEXT;
 ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_last_name TEXT;
 ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_phone TEXT;
+
+-- Employé qui a trouvé l'objet (obligatoire dans l'app)
+ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS found_by TEXT;

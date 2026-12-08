@@ -55,6 +55,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
         name                = CASE WHEN ${has("name")}                THEN ${data.name ?? null}::text                ELSE name END,
         photo_url           = CASE WHEN ${has("photo_url")}           THEN ${data.photo_url ?? null}::text           ELSE photo_url END,
         found_date          = CASE WHEN ${has("found_date")}          THEN ${data.found_date ?? null}::date          ELSE found_date END,
+        found_by            = CASE WHEN ${has("found_by")}            THEN ${data.found_by ?? null}::text            ELSE found_by END,
         returned_date       = CASE WHEN ${has("returned_date")}       THEN ${data.returned_date ?? null}::date       ELSE returned_date END,
         returned_first_name = CASE WHEN ${has("returned_first_name")} THEN ${data.returned_first_name ?? null}::text ELSE returned_first_name END,
         returned_last_name  = CASE WHEN ${has("returned_last_name")}  THEN ${data.returned_last_name ?? null}::text  ELSE returned_last_name END,

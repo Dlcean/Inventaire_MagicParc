@@ -61,6 +61,7 @@ export default function LostItemsPage() {
         (filter === "tous" || (filter === "perdus" ? !i.returned_date : !!i.returned_date)) &&
         (!q ||
           normalize(i.name).includes(q) ||
+          normalize(i.found_by ?? "").includes(q) ||
           normalize(`${i.returned_first_name ?? ""} ${i.returned_last_name ?? ""}`).includes(q) ||
           normalize(`${i.owner_first_name ?? ""} ${i.owner_last_name ?? ""}`).includes(q) ||
           (qPhone !== "" && phoneKey(i.owner_phone ?? "").includes(qPhone)) ||
@@ -82,7 +83,7 @@ export default function LostItemsPage() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Rechercher objet, personne, téléphone…"
+          placeholder="Rechercher objet, employé, personne, téléphone…"
           aria-label="Rechercher"
           className="h-14 w-full rounded-2xl border-2 border-mint bg-white px-4 text-forest outline-none placeholder:text-sage focus:border-teal"
         />
@@ -134,7 +135,10 @@ export default function LostItemsPage() {
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-base font-bold text-forest">{i.name}</p>
-                      <p className="text-sm text-pine">Trouvé le {formatDateCH(i.found_date)}</p>
+                      <p className="truncate text-sm text-pine">
+                        Trouvé le {formatDateCH(i.found_date)}
+                        {i.found_by ? ` par ${i.found_by}` : ""}
+                      </p>
                       <p className={`text-sm font-bold ${back ? "text-green-800" : "text-red-800"}`}>
                         {back ? `✅ Récupéré le ${formatDateCH(i.returned_date)}${person ? ` · ${person}` : ""}` : "🔴 Encore perdu"}
                       </p>
