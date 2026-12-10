@@ -17,7 +17,7 @@ function useStockAlerts(): number {
     const load = () =>
       document.visibilityState === "visible" &&
       api<StockOverview>(stockUrl(storedThreshold()))
-        .then((d) => setN(d.counts.low + d.counts.out))
+        .then((d) => setN(d.counts.low))
         .catch(() => {});
     load();
     const id = window.setInterval(load, STOCK_REFRESH_MS * 2);

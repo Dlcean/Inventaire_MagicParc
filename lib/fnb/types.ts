@@ -146,7 +146,8 @@ export type ImportReport = {
 // Tableau de bord du stock
 // ---------------------------------------------------------------------------
 
-export type StockStatus = "out" | "low" | "ok" | "untracked";
+/** zero : stock à 0 ou négatif — affiché sans alerte (suivi pas encore initialisé ou non utilisé). */
+export type StockStatus = "low" | "ok" | "zero" | "untracked";
 
 export type StockRow = {
   productId: number;
@@ -172,6 +173,6 @@ export type StockOverview = {
   threshold: number;
   generatedAt: string;
   truncated: boolean;
-  counts: { tracked: number; low: number; out: number; untracked: number };
+  counts: { tracked: number; low: number; zero: number; untracked: number };
   rows: StockRow[];
 };

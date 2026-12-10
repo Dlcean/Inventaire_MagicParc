@@ -14,9 +14,9 @@ import { cn, formatDate, formatQty } from "@/lib/fnb/utils";
 type Filter = "all" | "alert" | "untracked";
 
 const STATUS: Record<StockStatus, { label: string; variant: "destructive" | "warning" | "success" | "outline" }> = {
-  out: { label: "Rupture", variant: "destructive" },
   low: { label: "Stock bas", variant: "warning" },
   ok: { label: "OK", variant: "success" },
+  zero: { label: "À 0 · sans alerte", variant: "outline" },
   untracked: { label: "Suivi non activé", variant: "outline" },
 };
 
@@ -40,7 +40,7 @@ export default function StockDashboardPage() {
         setError(null);
         setThresholdInput((v) => v || String(d.threshold));
         // Notification navigateur pour les produits qui viennent de passer sous le seuil.
-        const now = new Set(d.rows.filter((r) => r.status === "low" || r.status === "out").map((r) => r.productId));
+        const now = new Set(d.rows.filter((r) => r.status === "low").map((r) => r.productId));
         if (alerted.current && notify && typeof Notification !== "undefined" && Notification.permission === "granted") {
           const fresh = d.rows.filter((r) => now.has(r.productId) && !alerted.current!.has(r.productId));
           for (const r of fresh.slice(0, 5)) {
@@ -106,12 +106,12 @@ export default function StockDashboardPage() {
     const q = query.trim().toLowerCase();
     return (data?.rows ?? []).filter(
       (r) =>
-        (filter === "all" || (filter === "alert" ? r.status === "low" || r.status === "out" : r.status === "untracked")) &&
+        (filter === "all" || (filter === "alert" ? r.status === "low" : r.status === "zero" || r.status === "untracked")) &&
         (!q || r.name.toLowerCase().includes(q) || r.defaultCode?.toLowerCase().includes(q)),
     );
   }, [data, filter, query]);
 
-  const alerts = data?.rows.filter((r) => r.status === "low" || r.status === "out") ?? [];
+  const alerts = data?.rows.filter((r) => r.status === "low") ?? [];
 
   return (
     <div className="space-y-5">
@@ -154,7 +154,7 @@ export default function StockDashboardPage() {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Kpi label="Produits suivis" value={data.counts.tracked} />
             <Kpi label={`Sous ${formatQty(data.threshold)} unités`} value={data.counts.low} tone={data.counts.low ? "warning" : undefined} />
-            <Kpi label="En rupture" value={data.counts.out} tone={data.counts.out ? "destructive" : undefined} />
+            <Kpi label="À 0 (pas d'alerte)" value={data.counts.zero} />
             <Kpi label="Reçus sans suivi d'inventaire" value={data.counts.untracked} />
           </div>
 
@@ -191,7 +191,7 @@ export default function StockDashboardPage() {
               [
                 ["all", "Tous", data.rows.length],
                 ["alert", "En alerte", alerts.length],
-                ["untracked", "Sans suivi", data.counts.untracked],
+                ["untracked", "À 0 ou sans suivi", data.counts.zero + data.counts.untracked],
               ] as const
             ).map(([v, label, n]) => (
               <Button key={v} size="sm" variant={filter === v ? "default" : "outline"} onClick={() => setFilter(v)}>
@@ -250,7 +250,7 @@ function StockLine({ r, threshold }: { r: StockRow; threshold: number }) {
   const s = STATUS[r.status];
   const pct = r.qtyAvailable === undefined ? 0 : Math.max(0, Math.min(100, (r.qtyAvailable / Math.max(threshold * 2, 1)) * 100));
   return (
-    <TableRow className={cn(r.status === "out" && "bg-destructive/5", r.status === "low" && "bg-warning/5")}>
+    <TableRow className={cn(r.status === "low" && "bg-warning/5")}>
       <TableCell>
         <div className="font-medium">{r.name}</div>
         <div className="text-xs text-muted-foreground">{[r.category, r.defaultCode].filter(Boolean).join(" · ")}</div>
@@ -259,7 +259,7 @@ function StockLine({ r, threshold }: { r: StockRow; threshold: number }) {
         {r.qtyAvailable === undefined ? (
           <span className="text-muted-foreground">—</span>
         ) : (
-          <span className={cn("text-lg font-bold tabular-nums", r.status === "out" && "text-destructive")}>
+          <span className={cn("text-lg font-bold tabular-nums", r.status === "zero" && "font-normal text-muted-foreground")}>
             {formatQty(r.qtyAvailable)} <span className="text-xs font-normal text-muted-foreground">{r.uomName}</span>
           </span>
         )}
@@ -267,7 +267,7 @@ function StockLine({ r, threshold }: { r: StockRow; threshold: number }) {
       <TableCell className="hidden md:table-cell">
         {r.qtyAvailable !== undefined && (
           <div className="relative h-2 rounded-full bg-muted" title={`Seuil : ${threshold}`}>
-            <div className={cn("h-2 rounded-full", r.status === "ok" ? "bg-success" : r.status === "low" ? "bg-warning" : "bg-destructive")} style={{ width: `${pct}%` }} />
+            <div className={cn("h-2 rounded-full", r.status === "ok" ? "bg-success" : "bg-warning")} style={{ width: `${pct}%` }} />
             <div className="absolute top-[-3px] h-3.5 w-0.5 bg-foreground/50" style={{ left: "50%" }} />
           </div>
         )}

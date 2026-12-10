@@ -11,7 +11,8 @@ import type { StockOverview, StockRow } from "./types";
  *  - tous les produits dont le suivi de l'inventaire est activé dans Odoo ;
  *  - les produits reçus via ce module (même sans suivi, pour signaler qu'il manque la case).
  *
- * Alerte : stock suivi strictement inférieur au seuil (30 par défaut, FNB_STOCK_ALERT_THRESHOLD).
+ * Alerte : stock suivi entre 0 (exclu) et le seuil (exclu ; 30 par défaut, FNB_STOCK_ALERT_THRESHOLD).
+ * Un stock à 0 ne déclenche PAS d'alerte : suivi pas encore initialisé ou volontairement non utilisé.
  */
 
 export const DEFAULT_ALERT_THRESHOLD = (() => {
@@ -83,7 +84,7 @@ export async function getStockOverview(threshold = DEFAULT_ALERT_THRESHOLD): Pro
       tracksStock,
       qtyAvailable: tracksStock ? qty : undefined,
       incomingQty: tracksStock && hasIncoming ? Number(p.incoming_qty ?? 0) : undefined,
-      status: !tracksStock ? "untracked" : qty <= 0 ? "out" : qty < threshold ? "low" : "ok",
+      status: !tracksStock ? "untracked" : qty <= 0 ? "zero" : qty < threshold ? "low" : "ok",
       lastReceivedAt: r?.date,
       lastReceivedQty: r?.qty,
       lastSupplier: r?.supplier,
@@ -91,7 +92,7 @@ export async function getStockOverview(threshold = DEFAULT_ALERT_THRESHOLD): Pro
     };
   });
 
-  const order = { out: 0, low: 1, ok: 2, untracked: 3 } as const;
+  const order = { low: 0, ok: 1, zero: 2, untracked: 3 } as const;
   rows.sort((a, b) => order[a.status] - order[b.status] || (a.qtyAvailable ?? 0) - (b.qtyAvailable ?? 0) || a.name.localeCompare(b.name, "fr"));
 
   return {
@@ -101,7 +102,7 @@ export async function getStockOverview(threshold = DEFAULT_ALERT_THRESHOLD): Pro
     counts: {
       tracked: rows.filter((r) => r.tracksStock).length,
       low: rows.filter((r) => r.status === "low").length,
-      out: rows.filter((r) => r.status === "out").length,
+      zero: rows.filter((r) => r.status === "zero").length,
       untracked: rows.filter((r) => !r.tracksStock).length,
     },
     rows,
