@@ -8,7 +8,7 @@
  *   MOCK_ODOO_VERSION=16.0 npm run fnb:mock-odoo
  * Puis dans .env.local : ODOO_URL=http://localhost:8069 (DB, identifiant et clé : n'importe quelles valeurs).
  *
- * GET /__state renvoie l'état (pickings, mouvements, quants) et la liste des appels reçus.
+ * GET /__db renvoie toute la base simulée ; GET /__state renvoie l'état (pickings, mouvements, quants) et la liste des appels reçus.
  */
 import http from "node:http";
 
@@ -25,6 +25,8 @@ const KG = [2, "kg"];
 //   MOCK_ODOO_NO_PURCHASE=1          module Achats absent (pas de product.supplierinfo ni de supplier_rank)
 //   MOCK_ODOO_MOVE_UOM=product_uom_id nom du champ unité sur stock.move
 const NO_PURCHASE = process.env.MOCK_ODOO_NO_PURCHASE === "1";
+// MOCK_ODOO_NO_POS=1 : modules Point de vente / Commande autonome absents
+const NO_POS = process.env.MOCK_ODOO_NO_POS === "1";
 const MOVE_UOM = process.env.MOCK_ODOO_MOVE_UOM ?? "product_uom";
 const tracking = (tracked) => (MAJOR >= 18 ? { is_storable: tracked, type: "consu" } : { type: tracked ? "product" : "consu" });
 const product = (id, name, extra = {}) => ({
@@ -46,7 +48,8 @@ const db = {
     product(22, "Saucisse de veau", { uom_id: KG }),
     product(23, "Ketchup seau 5kg"),
     // Catalogue de vente (caisse) : noms différents de ceux des fournisseurs
-    product(30, "Thé froid saveur pêche 50cl", { tracked: false, categ_id: [2, "Boissons sans alcool"] }),
+    // lock_tracking : simule le refus d'Odoo de changer le type d'un article déjà utilisé
+    product(30, "Thé froid saveur pêche 50cl", { tracked: false, lock_tracking: true, categ_id: [2, "Boissons sans alcool"] }),
     product(31, "Aperol Spritz", { tracked: false, categ_id: [3, "Cocktails"] }),
   ],
   "product.supplierinfo": [
@@ -80,7 +83,8 @@ const FIELDS = {
   "stock.move": f("id", "name", "state", "picking_id", "product_id", "product_uom_qty", MOVE_UOM, "location_id", "location_dest_id",
     ...(MAJOR >= 17 ? ["quantity", "picked"] : ["quantity_done"])),
   "stock.picking": f("id", "name", "state", "origin", "partner_id", "picking_type_id", "location_id", "location_dest_id", "scheduled_date", "move_ids"),
-  "product.product": f("id", "name", "display_name", "barcode", "default_code", "uom_id", "standard_price", "product_tmpl_id", "active", "type", "categ_id", "qty_available", "incoming_qty",
+  "product.product": f("id", "name", "display_name", "barcode", "default_code", "uom_id", "standard_price", "product_tmpl_id", "active", "type", "categ_id", "qty_available", "incoming_qty", "list_price",
+    !NO_POS && "available_in_pos", !NO_POS && MAJOR >= 17 && "self_order_available",
     MAJOR >= 18 && "is_storable", MAJOR < 19 && "uom_po_id"),
   "res.partner": f("id", "name", "display_name", "is_company", !NO_PURCHASE && "supplier_rank"),
 };
@@ -180,7 +184,11 @@ function execute(model, method, args, kw) {
         const rec = { id, ...normalize(vals) };
         rec.name ??= `${model}#${id}`;
         rec.display_name ??= rec.default_code ? `[${rec.default_code}] ${rec.name}` : rec.name;
-        if (model === "product.product") rec.uom_id ??= UNITS;
+        if (model === "product.product") {
+          rec.uom_id ??= UNITS;
+          rec.list_price ??= 1; // comme Odoo : prix de vente 1 par défaut
+          rec.categ_id ??= [1, "All"];
+        }
         rows.push(rec);
       }
       return id;
@@ -191,6 +199,7 @@ function execute(model, method, args, kw) {
         if (!rec) throw new Error(`${model} ${id} introuvable`);
         const { move_ids, ...rest } = args[1];
         checkFields(model, Object.keys(rest));
+        if (rec.lock_tracking && ("is_storable" in rest || "type" in rest)) throw new Error("You can not change the type of a product that was already used.");
         Object.assign(rec, normalize(rest));
         if (move_ids) addMoves(id, move_ids);
       }
@@ -233,6 +242,10 @@ http
     req.on("data", (c) => (body += c));
     req.on("end", () => {
       res.setHeader("Content-Type", "application/json");
+      if (req.url === "/__db") {
+        res.end(JSON.stringify(db));
+        return;
+      }
       if (req.url === "/__state") {
         res.end(JSON.stringify({ calls, pickings: db["stock.picking"], moves: db["stock.move"], quants: db["stock.quant"] }, null, 2));
         return;

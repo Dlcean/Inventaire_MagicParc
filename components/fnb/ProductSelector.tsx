@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, PackagePlus, Search } from "lucide-react";
+import { CheckCircle2, Loader2, PackagePlus, Search, XCircle } from "lucide-react";
 import { Badge } from "@/components/fnb/ui/badge";
 import { Button } from "@/components/fnb/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/fnb/ui/dialog";
 import { Input } from "@/components/fnb/ui/input";
 import { Label } from "@/components/fnb/ui/label";
 import { api } from "@/lib/fnb/client-api";
+import { cleanProductName } from "@/lib/fnb/product-name";
 import type { Line, ProductCandidate } from "@/lib/fnb/types";
 import { cn } from "@/lib/fnb/utils";
 
@@ -15,15 +16,18 @@ import { cn } from "@/lib/fnb/utils";
  * Sélection manuelle du produit Odoo pour une ligne :
  *  - candidats proposés par le matching (avec score),
  *  - recherche libre (nom, référence interne, code-barres),
- *  - création d'un produit à la volée (formulaire minimal).
+ *  - création d'un produit d'achat (nom nettoyé, prix d'achat du bon, suivi de l'inventaire,
+ *    hors point de vente) avec résumé des valeurs avant confirmation.
  */
 export function ProductSelector({
   line,
   open,
   onOpenChange,
   onSelect,
+  initialTab,
 }: {
   line: Line;
+  initialTab?: "search" | "create";
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelect: (product: ProductCandidate, created: boolean) => void;
@@ -36,12 +40,12 @@ export function ProductSelector({
 
   useEffect(() => {
     if (open) {
-      setTab(line.status === "new_product" ? "create" : "search");
+      setTab(initialTab ?? (line.status === "new_product" ? "create" : "search"));
       setQuery("");
       setResults(null);
       setError(null);
     }
-  }, [open, line.status]);
+  }, [open, line.status, initialTab]);
 
   // Recherche avec anti-rebond (300 ms).
   useEffect(() => {
@@ -128,7 +132,7 @@ export function ProductSelector({
 }
 
 function CreateProductForm({ line, onCreated }: { line: Line; onCreated: (p: ProductCandidate) => void }) {
-  const [name, setName] = useState(line.rawDescription);
+  const [name, setName] = useState(cleanProductName(line.rawDescription));
   const [barcode, setBarcode] = useState(line.barcode ?? "");
   const [defaultCode, setDefaultCode] = useState(line.sku ?? "");
   const [price, setPrice] = useState(line.unitPrice?.toString() ?? "");
@@ -136,8 +140,10 @@ function CreateProductForm({ line, onCreated }: { line: Line; onCreated: (p: Pro
   const [uoms, setUoms] = useState<Array<{ id: number; name: string }>>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [defaults, setDefaults] = useState<{ availableInPos: false | null; selfOrder: false | null } | null>(null);
 
   useEffect(() => {
+    api<{ availableInPos: false | null; selfOrder: false | null }>("/api/fnb/odoo/products?defaults=1").then(setDefaults).catch(() => {});
     api<Array<{ id: number; name: string }>>("/api/fnb/odoo/uoms")
       .then((u) => {
         setUoms(u);
@@ -199,11 +205,27 @@ function CreateProductForm({ line, onCreated }: { line: Line; onCreated: (p: Pro
           </select>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="np-price">Coût (CHF)</Label>
+          <Label htmlFor="np-price">Prix d&apos;achat (CHF)</Label>
           <Input id="np-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+          <p className="text-xs text-muted-foreground">
+            {line.unitPrice !== undefined ? "Prix unitaire lu sur le bon" : "Aucun prix sur le bon"}
+            {line.uom ? ` · par ${line.uom}` : ""}
+          </p>
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">Le produit est créé comme article stockable. Catégorie, taxes et fournisseurs se complètent ensuite dans Odoo.</p>
+
+      <div className="rounded-lg border bg-muted/40 p-3 text-sm" aria-label="Valeurs appliquées dans Odoo">
+        <p className="mb-2 font-semibold">Sera créé dans Odoo avec :</p>
+        <ul className="grid gap-1.5 sm:grid-cols-2">
+          <Summary ok label="Nom" value={name.trim() || "—"} />
+          <Summary ok label="Prix d'achat" value={price ? `${price} CHF` : "0 CHF (à compléter)"} />
+          <Summary ok={false} label="Prix de vente" value="non renseigné (0)" />
+          <Summary ok label="Suivi de l'inventaire" value="oui" />
+          <Summary ok={false} label="Point de vente" value={defaults?.availableInPos === null ? "module absent" : "non"} />
+          <Summary ok={false} label="Commande autonome" value={defaults?.selfOrder === null ? "module absent" : "non"} />
+        </ul>
+        <p className="mt-2 text-xs text-muted-foreground">Catégorie, taxes et fournisseurs se complètent ensuite dans Odoo si besoin.</p>
+      </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       <DialogFooter>
         <Button onClick={submit} disabled={busy || name.trim().length < 2}>
@@ -211,5 +233,18 @@ function CreateProductForm({ line, onCreated }: { line: Line; onCreated: (p: Pro
         </Button>
       </DialogFooter>
     </div>
+  );
+}
+
+function Summary({ ok, label, value }: { ok: boolean; label: string; value: string }) {
+  const Icon = ok ? CheckCircle2 : XCircle;
+  return (
+    <li className="flex min-w-0 items-start gap-2">
+      <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", ok ? "text-[oklch(0.5_0.13_150)]" : "text-muted-foreground")} />
+      <span className="min-w-0">
+        <span className="text-muted-foreground">{label} : </span>
+        <span className="break-words font-medium">{value}</span>
+      </span>
+    </li>
   );
 }

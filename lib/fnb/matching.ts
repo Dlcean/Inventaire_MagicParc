@@ -364,32 +364,5 @@ export async function listUoms(): Promise<Array<{ id: number; name: string }>> {
   return uoms;
 }
 
-/**
- * Création minimale d'un produit stockable.
- * S'adapte à la version d'Odoo : Odoo 18+ utilise `is_storable`, les versions antérieures `type = 'product'`.
- */
-export async function createProduct(input: {
-  name: string;
-  barcode?: string;
-  defaultCode?: string;
-  uomId?: number;
-  standardPrice?: number;
-}): Promise<ProductCandidate> {
-  const values: Record<string, unknown> = { name: input.name.trim() };
-  if (await odoo.hasField("product.product", "is_storable")) {
-    values.type = "consu";
-    values.is_storable = true;
-  } else {
-    values.type = "product";
-  }
-  if (input.barcode) values.barcode = input.barcode;
-  if (input.defaultCode) values.default_code = input.defaultCode;
-  if (input.uomId) {
-    values.uom_id = input.uomId;
-    if (await odoo.hasField("product.product", "uom_po_id")) values.uom_po_id = input.uomId;
-  }
-  if (input.standardPrice !== undefined) values.standard_price = input.standardPrice;
-  const id = await odoo.create("product.product", values);
-  const [p] = await odoo.searchRead<OdooProduct>("product.product", [["id", "=", id]], PRODUCT_FIELDS);
-  return toCandidate(p, 1);
-}
+/** Création d'un produit d'achat : voir product-setup.ts (règles F&B : prix d'achat, suivi, pas de PdV). */
+export { createPurchaseProduct as createProduct } from "./product-setup";

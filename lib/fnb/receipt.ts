@@ -1,5 +1,6 @@
 import "server-only";
 
+import { ensureStockTracking, trackingMessages } from "./product-setup";
 import { deltaByProduct } from "./delta";
 import { m2oId, m2oName, odoo, type OdooMany2one } from "./odoo";
 import { pickingOrigin as originFor } from "./origin";
@@ -128,15 +129,7 @@ async function productUoms(
   );
 }
 
-/**
- * Information (non bloquante) : produits sans « Suivre l'inventaire ».
- * La réception est enregistrée normalement dans Odoo ; seule la quantité en stock n'évolue pas
- * tant que le suivi n'est pas activé. Un seul message pour tout le bon.
- */
-function stockTrackingInfo(count: number, total: number): string {
-  const what = count === total ? (total > 1 ? "Aucun de ces produits n'a" : "Ce produit n'a pas") : `${count} produit(s) sur ${total} n'ont pas`;
-  return `Info : ${what} le suivi de l'inventaire activé dans Odoo. La réception est quand même enregistrée (historique des livraisons) ; les quantités en stock seront suivies dès que la case « Suivre l'inventaire » sera cochée.`;
-}
+
 
 function moveValues(ctx: ReceiptContext, m: { productId: number; qty: number; uomId: number; name: string }) {
   const v: Record<string, unknown> = {
@@ -212,18 +205,19 @@ export async function importSession(
   });
 
   const uoms = await productUoms([...new Set(lines.map((l) => l.matchedProductId!))], ctx);
-  const notTracked = new Set<number>();
   const moves = lines.map((l) => {
     const p = uoms.get(l.matchedProductId!);
     if (!p) throw new ImportError(`Produit Odoo ${l.matchedProductId} introuvable ou archivé.`);
-    if (!p.tracksStock) notTracked.add(l.matchedProductId!);
     // Décision MVP : pas de conversion d'unité, avertissement seulement.
     const uomMsg = uomWarning(l.uom, p.uomName);
     if (uomMsg) warnings.push(`« ${l.rawDescription} » (${l.qty}) — ${uomMsg}`);
     // Description du mouvement = nom officiel Odoo (la désignation du bon reste dans l'historique de l'app).
     return { productId: l.matchedProductId!, productName: p.name, qty: l.qty, uomId: p.uomId, name: p.name };
   });
-  if (notTracked.size) warnings.push(stockTrackingInfo(notTracked.size, uoms.size));
+  // Toute marchandise qui passe par un bon est suivie en stock : activation AVANT la création
+  // (et la validation) de la réception, pour que les quantités reçues entrent bien dans le stock.
+  const tracking = await ensureStockTracking([...uoms.keys()], { dryRun: opts.dryRun });
+  warnings.push(...trackingMessages(tracking, opts.dryRun));
 
   const report: ImportReport = {
     dryRun: opts.dryRun,
@@ -315,6 +309,9 @@ export async function applyAdjustment(session: Session, opts: { dryRun: boolean;
   if (!plan.changes.length) throw new ImportError("Aucun écart de quantité par rapport à la version importée.");
 
   if (!opts.dryRun) {
+    // Produits ajoutés après l'import : suivi activé avant toute écriture de stock.
+    const tracking = await ensureStockTracking(plan.changes.map((c) => c.productId), { dryRun: false });
+    plan.warnings.push(...trackingMessages(tracking, false));
     if (plan.strategy === "picking_update") {
       // Picking non validé : on met à jour les mouvements existants / en ajoute / met à 0.
       const moves = await odoo.searchRead<{ id: number; product_id: OdooMany2one; product_uom_qty: number }>(

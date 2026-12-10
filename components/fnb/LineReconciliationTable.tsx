@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Link2, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Link2, PackagePlus, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/fnb/ui/badge";
 import { Button } from "@/components/fnb/ui/button";
 import { Input } from "@/components/fnb/ui/input";
@@ -37,6 +37,11 @@ export function LineReconciliationTable({
   readOnly?: boolean;
 }) {
   const [selecting, setSelecting] = useState<Line | null>(null);
+  const [selectTab, setSelectTab] = useState<"search" | "create" | undefined>();
+  const openSelector = (line: Line, tab?: "search" | "create") => {
+    setSelectTab(tab);
+    setSelecting(line);
+  };
 
   const update = (id: string, patch: Partial<Line>) => onChange(lines.map((l) => (l.id === id ? { ...l, ...patch } : l)));
 
@@ -141,7 +146,7 @@ export function LineReconciliationTable({
                   <button
                     type="button"
                     disabled={readOnly}
-                    onClick={() => setSelecting(line)}
+                    onClick={() => openSelector(line)}
                     className={cn(
                       "flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm",
                       !readOnly && "hover:bg-accent",
@@ -172,6 +177,11 @@ export function LineReconciliationTable({
                       !readOnly && <Link2 className="h-4 w-4 shrink-0" />
                     )}
                   </button>
+                  {!readOnly && !line.matchedProductId && (
+                    <Button variant="outline" size="sm" className="mt-1.5 w-full" onClick={() => openSelector(line, "create")}>
+                      <PackagePlus /> Créer le produit
+                    </Button>
+                  )}
                 </TableCell>
                 {!readOnly && (
                   <TableCell>
@@ -200,6 +210,7 @@ export function LineReconciliationTable({
       {selecting && (
         <ProductSelector
           line={selecting}
+          initialTab={selectTab}
           open={!!selecting}
           onOpenChange={(o) => !o && setSelecting(null)}
           onSelect={(p, created) => selectProduct(selecting, p, created)}

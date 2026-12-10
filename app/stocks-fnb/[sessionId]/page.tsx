@@ -191,7 +191,8 @@ export default function SessionPage({ params }: { params: Promise<{ sessionId: s
       });
       setReport(r);
       applySession(s);
-      setInfo(`Réception ${r.pickingName} créée dans Odoo${r.validated ? " et validée" : ""}.`);
+      const tracking = r.warnings.filter((w) => w.startsWith("Suivi de l'inventaire"));
+      setInfo([`Réception ${r.pickingName} créée dans Odoo${r.validated ? " et validée" : ""}.`, ...tracking].join(" "));
     });
 
   const onPlanAdjust = () =>
@@ -497,6 +498,10 @@ export default function SessionPage({ params }: { params: Promise<{ sessionId: s
               <span className="text-muted-foreground">Sinon, la réception reste « Prête » dans Odoo et peut être contrôlée physiquement avant validation.</span>
             </span>
           </label>
+          <p className="rounded-lg bg-muted/50 p-3 text-sm">
+            Le <strong>suivi de l&apos;inventaire</strong> sera activé dans Odoo sur les produits du bon qui ne l&apos;ont pas encore : toute marchandise reçue
+            est désormais suivie en stock.
+          </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmOpen(false)}>
               Annuler
