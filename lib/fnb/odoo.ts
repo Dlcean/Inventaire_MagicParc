@@ -42,8 +42,21 @@ export class OdooError extends Error {
 const MAX_ATTEMPTS = 3;
 const REQUEST_TIMEOUT_MS = 30_000;
 
+export function normalizeOdooUrl(raw: string | undefined): string | undefined {
+  const v = raw?.trim();
+  if (!v) return undefined;
+  try {
+    const u = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+    return u.origin;
+  } catch {
+    return v.replace(/\/+$/, "");
+  }
+}
+
 function readConfig(): OdooConfig {
-  const url = process.env.ODOO_URL?.replace(/\/+$/, "");
+  // Adresse de base uniquement : on retire /odoo, /web, /jsonrpc… souvent copiés depuis le navigateur
+  // (ex. « https://magicparc.odoo.com/odoo » → « https://magicparc.odoo.com »).
+  const url = normalizeOdooUrl(process.env.ODOO_URL);
   const db = process.env.ODOO_DB;
   const username = process.env.ODOO_USERNAME;
   const apiKey = process.env.ODOO_API_KEY;

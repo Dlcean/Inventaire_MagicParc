@@ -13,7 +13,7 @@ for (const [k, v] of Object.entries({ ODOO_URL, ODOO_DB, ODOO_USERNAME, ODOO_API
     process.exit(1);
   }
 }
-const url = ODOO_URL.replace(/\/+$/, "");
+const url = new URL(/^https?:\/\//i.test(ODOO_URL.trim()) ? ODOO_URL.trim() : `https://${ODOO_URL.trim()}`).origin; // retire /odoo, /web…
 const SUPPORTED = { min: 16, max: 18 }; // MVP : Odoo 16 à 18 en JSON-RPC classique
 const PLAN_HINT =
   "Si les identifiants sont corrects, vérifier l'abonnement : sur Odoo Online, l'API externe n'est disponible qu'avec le plan Custom.";
