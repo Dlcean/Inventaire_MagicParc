@@ -156,7 +156,12 @@ function execute(model, method, args, kw) {
     case "search_count": return rows.filter((r) => match(r, args[0])).length;
     case "search_read": {
       checkFields(model, kw.fields ?? []);
-      if (kw.order) checkFields(model, [String(kw.order).split(" ")[0]]);
+      if (kw.order) {
+        const f = String(kw.order).split(" ")[0];
+        checkFields(model, [f]);
+        // Comme Odoo : tri impossible sur un champ calculé non stocké.
+        if (["display_name", "qty_available", "incoming_qty"].includes(f)) throw new Error(`Cannot convert ${model}.${f} to SQL because it is not stored`);
+      }
       let r = rows.filter((x) => match(x, args[0]));
       if (kw.limit) r = r.slice(0, kw.limit);
       // Champs calculés du stock (comme Odoo) : quants + mouvements entrants validés / en attente.

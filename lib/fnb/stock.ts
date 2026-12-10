@@ -59,7 +59,7 @@ export async function getStockOverview(threshold = DEFAULT_ALERT_THRESHOLD): Pro
   const trackedDomain: OdooDomain = storableField === "is_storable" ? [["is_storable", "=", true]] : [["type", "=", "product"]];
 
   const [tracked, received] = await Promise.all([
-    odoo.searchRead<OdooStockProduct>("product.product", trackedDomain, fields, { limit: MAX_PRODUCTS, order: "display_name" }),
+    odoo.searchRead<OdooStockProduct>("product.product", trackedDomain, fields, { limit: MAX_PRODUCTS, order: "id" }),
     receivedViaApp(),
   ]);
   const seen = new Set(tracked.map((p) => p.id));
