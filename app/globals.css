@@ -8,6 +8,27 @@
   --color-forest: #002f29; /* texte principal, headers */
   --color-paper: #f4f9f8;  /* fond très clair (teinte de #bddad5) */
 
+  /* Jetons des composants du module Gestion des Stocks F&B (components/fnb/ui), alignés sur la charte */
+  --color-primary: #2a7e74;
+  --color-primary-foreground: #ffffff;
+  --color-foreground: #002f29;
+  --color-background: #f4f9f8;
+  --color-card: #ffffff;
+  --color-card-foreground: #002f29;
+  --color-secondary: #e3f0ee;
+  --color-secondary-foreground: #014c45;
+  --color-muted: #f4f9f8;
+  --color-muted-foreground: #4d706c;
+  --color-accent: #e3f0ee;
+  --color-accent-foreground: #014c45;
+  --color-destructive: #c2410c;
+  --color-destructive-foreground: #ffffff;
+  --color-success: #2f8f4e;
+  --color-warning: #e0a526;
+  --color-border: #bddad5;
+  --color-input: #bddad5;
+  --color-ring: #2a7e74;
+
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -181,4 +202,15 @@ input[type="number"] {
 }
 @media (prefers-reduced-motion: reduce) {
   .launcher-tile { animation: none; opacity: 1; }
+}
+
+/* ---------- Module Gestion des Stocks F&B ----------
+ * Couleur de bordure par défaut limitée au module (couche base : les classes utilitaires gardent la priorité).
+ */
+@layer base {
+  .fnb-scope *,
+  .fnb-scope *::before,
+  .fnb-scope *::after {
+    border-color: var(--color-border);
+  }
 }

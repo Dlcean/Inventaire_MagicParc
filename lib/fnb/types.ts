@@ -1,0 +1,141 @@
+/**
+ * Types métier partagés (client + serveur).
+ * Aucun import serveur ici : ce fichier est importé par les composants React.
+ */
+
+export type SessionStatus = "draft" | "matched" | "imported" | "adjusted";
+export type SourceType = "pdf" | "image" | "excel";
+export type LineStatus = "pending" | "matched" | "manual" | "new_product";
+
+/** Méthode qui a produit le rapprochement d'une ligne avec un produit Odoo. */
+export type MatchMethod = "barcode" | "sku" | "fuzzy" | "manual" | "created";
+
+export type Line = {
+  id: string;
+  rawDescription: string;
+  qty: number;
+  uom?: string;
+  unitPrice?: number;
+  barcode?: string;
+  sku?: string;
+  matchedProductId?: number; // product.product id
+  matchedProductName?: string;
+  matchedUomId?: number; // uom.uom id du produit Odoo (utilisé pour le stock.move)
+  matchedUomName?: string; // nom de l'unité Odoo (comparée à l'unité du bon)
+  matchMethod?: MatchMethod;
+  /** Confiance 0-1 : extraction puis remplacée par la confiance du matching. */
+  confidence: number;
+  status: LineStatus;
+  /** Candidats proposés lors du matching (affichés dans ProductSelector). */
+  candidates?: ProductCandidate[];
+  /** Pour les Excel multi-livraisons : référence de la livraison d'origine. */
+  sourceDeliveryRef?: string;
+};
+
+export type ProductCandidate = {
+  id: number;
+  name: string;
+  barcode?: string;
+  defaultCode?: string;
+  uomId?: number;
+  uomName?: string;
+  score: number; // 0-1
+};
+
+export type DeltaChange = {
+  key: string; // clé de rapprochement (productId ou description)
+  productId?: number;
+  description: string;
+  before: number;
+  after: number;
+  diff: number; // after - before
+};
+
+export type Delta = {
+  added: DeltaChange[];
+  removed: DeltaChange[];
+  changed: DeltaChange[];
+  /** Somme algébrique des écarts par produit (impact stock net). */
+  netImpact: number;
+};
+
+export type Version = {
+  version: number;
+  createdAt: string;
+  lines: Line[];
+  note?: string;
+  delta?: Delta; // calculé si révision
+  /** Origine de la version : extraction initiale, édition manuelle, ré-upload, etc. */
+  origin?: "extraction" | "manual_edit" | "reupload" | "matching" | "import" | "adjustment";
+};
+
+export type OdooAdjustment = {
+  createdAt: string;
+  strategy: "picking_update" | "inventory_adjustment" | "complementary_receipt";
+  fromVersion: number;
+  toVersion: number;
+  odooIds: number[];
+  dryRun: boolean;
+  summary: string;
+};
+
+export type Session = {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  status: SessionStatus;
+  sourceType: SourceType;
+  originalFileName: string;
+  supplierName?: string;
+  supplierPartnerId?: number;
+  deliveryNoteNumber?: string;
+  deliveryDate?: string;
+  lines: Line[];
+  odooPickingId?: number; // une fois importé
+  odooPickingName?: string;
+  odooPickingState?: string;
+  /** Version des lignes au moment de l'import dans Odoo (base des deltas). */
+  importedVersion?: number;
+  /** Indique que l'utilisateur a signalé « ce bon a été modifié ». */
+  markedModified?: boolean;
+  versions: Version[]; // historique des modifications
+  adjustments?: OdooAdjustment[];
+};
+
+/** Résultat brut de l'extraction Claude (schéma strict). */
+export type ExtractedLine = {
+  description: string;
+  qty: number;
+  uom?: string;
+  unitPrice?: number;
+  barcode?: string;
+  sku?: string;
+  confidence?: number;
+  deliveryRef?: string;
+};
+
+export type ExtractionResult = {
+  supplierName?: string;
+  deliveryNoteNumber?: string;
+  deliveryDate?: string;
+  lines: ExtractedLine[];
+};
+
+/** Format de réponse homogène des routes API. */
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; details?: unknown };
+
+/** Rapport d'import (réel ou dry-run). */
+export type ImportReport = {
+  dryRun: boolean;
+  pickingId?: number;
+  pickingName?: string;
+  pickingState?: string;
+  validated: boolean;
+  origin: string;
+  pickingTypeId: number;
+  locationId: number;
+  locationDestId: number;
+  partnerId?: number;
+  moves: Array<{ productId: number; productName?: string; qty: number; uomId: number; name: string }>;
+  warnings: string[];
+};

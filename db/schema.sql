@@ -59,3 +59,13 @@ ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS owner_phone TEXT;
 
 -- Employé qui a trouvé l'objet (obligatoire dans l'app)
 ALTER TABLE lost_items ADD COLUMN IF NOT EXISTS found_by TEXT;
+
+-- Module Gestion des Stocks F&B : une ligne par bon de livraison (document JSON versionné)
+CREATE TABLE IF NOT EXISTS fnb_sessions (
+  id UUID PRIMARY KEY,
+  data JSONB NOT NULL,
+  status TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS fnb_sessions_created_idx ON fnb_sessions (created_at DESC);

@@ -65,3 +65,28 @@ export async function hasValidAdmin(cookieValue: string | undefined) {
   if (!code || !cookieValue) return false;
   return safeEqual(cookieValue, await adminToken(code));
 }
+
+/* ---------- Accès administrateur (module Gestion des Stocks F&B) ----------
+ * Mot de passe administrateur : FNB_ADMIN_CODE s'il est défini (mot de passe dédié au module),
+ * sinon le mot de passe administrateur général ADMIN_CODE. Jamais le code d'équipe.
+ * Cookie distinct de celui des Bons Cadeaux : déverrouiller un module n'ouvre pas l'autre.
+ */
+export const FNB_ADMIN_COOKIE = "imp_admin_fnb";
+
+export function fnbAdminCode(): string | null {
+  const c = (process.env.FNB_ADMIN_CODE || process.env.ADMIN_CODE)?.trim();
+  return c ? c : null;
+}
+
+export async function fnbAdminToken(code: string) {
+  return hmacHex(code, "inventaire-magic-parc:admin-fnb:v1");
+}
+
+export async function hasValidFnbAdmin(cookieValue: string | undefined) {
+  const code = fnbAdminCode();
+  if (!code || !cookieValue) return false;
+  return safeEqual(cookieValue, await fnbAdminToken(code));
+}
+
+/** API du module F&B accessibles sans mot de passe admin (uniquement le déverrouillage). */
+export const isFnbAdminFreePath = (pathname: string) => pathname === "/api/fnb/admin";

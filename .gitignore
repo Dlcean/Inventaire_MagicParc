@@ -6,3 +6,6 @@ out
 .vercel
 *.tsbuildinfo
 next-env.d.ts
+
+# Module Stocks F&B : sessions locales (dev sans base de données)
+/.data

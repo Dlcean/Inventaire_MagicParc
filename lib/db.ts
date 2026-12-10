@@ -77,6 +77,15 @@ export function ensureSchema() {
         created_at TIMESTAMPTZ DEFAULT NOW(),
         updated_at TIMESTAMPTZ DEFAULT NOW()
       )`;
+      // Module Gestion des Stocks F&B : une ligne par bon de livraison (document JSON versionné)
+      await db`CREATE TABLE IF NOT EXISTS fnb_sessions (
+        id UUID PRIMARY KEY,
+        data JSONB NOT NULL,
+        status TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`;
+      await db`CREATE INDEX IF NOT EXISTS fnb_sessions_created_idx ON fnb_sessions (created_at DESC)`;
     })().catch((e) => {
       schemaReady = null;
       throw e;

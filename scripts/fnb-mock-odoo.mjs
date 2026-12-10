@@ -1,0 +1,203 @@
+#!/usr/bin/env node
+/**
+ * Faux serveur Odoo (JSON-RPC) pour développer et tester SANS accès à magicparc.odoo.com.
+ * Données en mémoire, réinitialisées à chaque démarrage. Catalogue aligné sur samples/fnb/.
+ *
+ * Usage :
+ *   npm run fnb:mock-odoo        (port 8069, version 18.0)
+ *   MOCK_ODOO_VERSION=16.0 npm run fnb:mock-odoo
+ * Puis dans .env.local : ODOO_URL=http://localhost:8069 (DB, identifiant et clé : n'importe quelles valeurs).
+ *
+ * GET /__state renvoie l'état (pickings, mouvements, quants) et la liste des appels reçus.
+ */
+import http from "node:http";
+
+const PORT = Number(process.env.MOCK_ODOO_PORT ?? 8069);
+const VERSION = process.env.MOCK_ODOO_VERSION ?? "18.0";
+const MAJOR = Number.parseInt(VERSION, 10);
+
+const UNITS = [1, "Units"];
+const KG = [2, "kg"];
+const product = (id, name, extra = {}) => ({
+  id, name, display_name: extra.default_code ? `[${extra.default_code}] ${name}` : name,
+  barcode: false, default_code: false, uom_id: UNITS, standard_price: 0, product_tmpl_id: [id, name], active: true, ...extra,
+});
+
+const db = {
+  "product.product": [
+    product(10, "Coca-Cola canette 33cl", { barcode: "5449000000996", default_code: "COCA33" }),
+    product(11, "Fanta Orange canette 33cl", { default_code: "FANTA33" }),
+    product(12, "Eau minérale Henniez bleue 50cl"),
+    product(13, "Rivella rouge 1.5L"),
+    product(14, "Bière blonde pression (fût 20L)"),
+    product(15, "Jus de pomme 20cl"),
+    product(20, "Frites surgelées 9mm 2.5kg"),
+    product(21, "Pain hot-dog 60g", { default_code: "AE-1201" }),
+    product(22, "Saucisse de veau", { uom_id: KG }),
+    product(23, "Ketchup seau 5kg"),
+  ],
+  "product.supplierinfo": [
+    { id: 1, product_code: "SUP-777", product_id: false, product_tmpl_id: [20, "Frites surgelées 9mm 2.5kg"], partner_id: [51, "Alimentation Exemple Sàrl"] },
+    { id: 2, product_code: "BL-HEN50", product_id: [12, "Henniez"], product_tmpl_id: [12, "Henniez"], partner_id: [50, "Boissons du Léman SA"] },
+  ],
+  "res.partner": [
+    { id: 50, name: "Boissons du Léman SA", is_company: true, supplier_rank: 5 },
+    { id: 51, name: "Alimentation Exemple Sàrl", is_company: true, supplier_rank: 3 },
+  ],
+  "stock.picking.type": [
+    { id: 1, name: "Receipts", code: "incoming", default_location_src_id: [4, "Partners/Vendors"], default_location_dest_id: [8, "WH/Stock"], warehouse_id: [1, "Magic Parc"] },
+    { id: 2, name: "Delivery Orders", code: "outgoing", default_location_src_id: [8, "WH/Stock"], default_location_dest_id: [5, "Partners/Customers"], warehouse_id: [1, "Magic Parc"] },
+  ],
+  "stock.location": [{ id: 4, name: "Vendors", usage: "supplier" }, { id: 8, name: "Stock", usage: "internal" }],
+  "stock.warehouse": [{ id: 1, name: "Magic Parc", lot_stock_id: [8, "WH/Stock"] }],
+  "stock.picking": [],
+  "stock.move": [],
+  "stock.quant": [{ id: 1, product_id: [10, "Coca"], location_id: [8, "WH/Stock"], quantity: 100 }],
+  "uom.uom": [{ id: 1, name: "Units" }, { id: 2, name: "kg" }, { id: 3, name: "L" }],
+};
+
+// Champs exposés par fields_get selon la version (l'application s'y adapte).
+const FIELDS = {
+  "stock.move": MAJOR >= 17 ? { name: {}, quantity: {}, picked: {}, product_uom_qty: {} } : { name: {}, quantity_done: {}, product_uom_qty: {} },
+  "stock.picking": { move_ids: {} },
+  "product.product": MAJOR >= 18 ? { is_storable: {}, uom_po_id: {} } : { uom_po_id: {} },
+};
+
+const calls = [];
+let seq = 1000;
+
+function nameOf(model, id) {
+  return db[model]?.find((r) => r.id === id)?.name ?? `#${id}`;
+}
+const M2O = { product_id: "product.product", uom_id: "uom.uom", uom_po_id: "uom.uom", product_uom: "uom.uom", location_id: "stock.location", location_dest_id: "stock.location", partner_id: "res.partner", picking_type_id: "stock.picking.type" };
+/** Les many2one sont lus sous la forme [id, nom], comme dans Odoo. */
+function normalize(vals) {
+  const out = { ...vals };
+  for (const [k, model] of Object.entries(M2O)) if (typeof out[k] === "number") out[k] = [out[k], nameOf(model, out[k])];
+  return out;
+}
+
+function leaf(rec, [field, op, value]) {
+  let x = rec[field];
+  if (Array.isArray(x)) x = x[0];
+  switch (op) {
+    case "=": return x === value || (value === false && !x);
+    case "!=": return x !== value;
+    case "in": return value.includes(x);
+    case "not in": return !value.includes(x);
+    case "ilike": return String(x || "").toLowerCase().includes(String(value).toLowerCase());
+    default: throw new Error(`opérateur non géré par le mock : ${op}`);
+  }
+}
+/** Domaine Odoo en notation polonaise (|, &, !), ET implicite entre les feuilles. */
+function match(rec, domain) {
+  let i = 0;
+  const next = () => {
+    const t = domain[i++];
+    if (t === "|") { const a = next(); const b = next(); return a || b; }
+    if (t === "&") { const a = next(); const b = next(); return a && b; }
+    if (t === "!") return !next();
+    return leaf(rec, t);
+  };
+  let ok = true;
+  while (i < domain.length) ok = next() && ok;
+  return ok;
+}
+
+function addMoves(pickingId, commands = []) {
+  for (const [cmd, , vals] of commands) {
+    if (cmd !== 0) continue;
+    db["stock.move"].push({ id: ++seq, state: "draft", ...normalize(vals), picking_id: [pickingId, nameOf("stock.picking", pickingId)] });
+  }
+}
+
+function execute(model, method, args, kw) {
+  calls.push(`${model}.${method}`);
+  const rows = (db[model] ??= []);
+  switch (method) {
+    case "fields_get": return FIELDS[model] ?? {};
+    case "check_access_rights": return true;
+    case "search_count": return rows.filter((r) => match(r, args[0])).length;
+    case "search_read": {
+      let r = rows.filter((x) => match(x, args[0]));
+      if (kw.limit) r = r.slice(0, kw.limit);
+      return r;
+    }
+    case "create": {
+      const vals = Array.isArray(args[0]) ? args[0][0] : args[0];
+      const id = ++seq;
+      if (model === "stock.picking") {
+        const { move_ids, ...rest } = vals;
+        rows.push({ id, ...normalize(rest), name: `WH/IN/${String(id).padStart(5, "0")}`, state: "draft" });
+        addMoves(id, move_ids);
+      } else {
+        const rec = { id, ...normalize(vals) };
+        rec.name ??= `${model}#${id}`;
+        rec.display_name ??= rec.default_code ? `[${rec.default_code}] ${rec.name}` : rec.name;
+        if (model === "product.product") rec.uom_id ??= UNITS;
+        rows.push(rec);
+      }
+      return id;
+    }
+    case "write": {
+      for (const id of args[0]) {
+        const rec = rows.find((x) => x.id === id);
+        if (!rec) throw new Error(`${model} ${id} introuvable`);
+        const { move_ids, ...rest } = args[1];
+        Object.assign(rec, normalize(rest));
+        if (move_ids) addMoves(id, move_ids);
+      }
+      return true;
+    }
+    case "action_confirm":
+    case "button_validate": {
+      const state = method === "action_confirm" ? "assigned" : "done";
+      for (const id of args[0]) {
+        rows.find((x) => x.id === id).state = state;
+        db["stock.move"].filter((m) => m.picking_id[0] === id).forEach((m) => (m.state = state));
+      }
+      return true;
+    }
+    case "action_apply_inventory": {
+      for (const id of args[0]) {
+        const q = rows.find((x) => x.id === id);
+        if (q && q.inventory_quantity !== undefined) q.quantity = q.inventory_quantity;
+      }
+      return true;
+    }
+    default:
+      throw new Error(`méthode non gérée par le mock : ${model}.${method}`);
+  }
+}
+
+http
+  .createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      res.setHeader("Content-Type", "application/json");
+      if (req.url === "/__state") {
+        res.end(JSON.stringify({ calls, pickings: db["stock.picking"], moves: db["stock.move"], quants: db["stock.quant"] }, null, 2));
+        return;
+      }
+      let id = null;
+      try {
+        const payload = JSON.parse(body || "{}");
+        id = payload.id;
+        const { service, method, args } = payload.params ?? {};
+        let result;
+        if (service === "common") {
+          result = method === "version" ? { server_version: VERSION, server_version_info: [MAJOR, 0, 0, "final", 0, ""] } : 2;
+        } else if (service === "object" && method === "execute_kw") {
+          const [, , , model, m, a = [], kw = {}] = args;
+          result = execute(model, m, a, kw);
+        } else {
+          throw new Error(`service non géré : ${service}.${method}`);
+        }
+        res.end(JSON.stringify({ jsonrpc: "2.0", id, result }));
+      } catch (e) {
+        res.end(JSON.stringify({ jsonrpc: "2.0", id, error: { code: 200, message: "Odoo Server Error", data: { name: "mock", message: e.message } } }));
+      }
+    });
+  })
+  .listen(PORT, () => console.log(`Faux Odoo ${VERSION} sur http://localhost:${PORT} (état : /__state)`));

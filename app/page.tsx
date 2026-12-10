@@ -29,7 +29,7 @@ export default function HomeMenu() {
       <Header home />
       <main className="mx-auto max-w-3xl px-4 pb-safe pt-6">
         <h2 className="sr-only">Applications</h2>
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {MODULES.map((m, i) => (
             <li key={m.id} className="launcher-tile" style={{ animationDelay: `${i * 70}ms` }}>
               <Link

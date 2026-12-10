@@ -50,7 +50,11 @@ export function Header({
         <LogoutButton />
       </div>
       {tab && (
-        <nav className="mx-auto grid max-w-3xl grid-cols-3 gap-2 px-3 pb-3" aria-label="Modules">
+        <nav
+          className="mx-auto grid max-w-3xl gap-1.5 px-2.5 pb-3 min-[400px]:gap-2 min-[400px]:px-3"
+          style={{ gridTemplateColumns: `repeat(${MODULES.length}, minmax(0, 1fr))` }}
+          aria-label="Modules"
+        >
           {MODULES.map((t) => {
             const active = t.id === tab;
             return (
@@ -58,7 +62,7 @@ export function Header({
                 key={t.id}
                 href={t.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-14 flex-col items-center justify-center rounded-xl text-[13px] font-bold leading-tight ${
+                className={`flex h-14 flex-col items-center justify-center rounded-xl px-0.5 text-center text-[11px] font-bold leading-tight min-[400px]:text-[12px] sm:text-[13px] ${
                   active ? "bg-paper text-forest" : "bg-white/10 text-mint active:bg-white/20"
                 }`}
               >
@@ -66,8 +70,8 @@ export function Header({
                   {t.icon}
                   {t.locked && <span className="ml-0.5 align-top text-xs">🔒</span>}
                 </span>
-                <span className="mt-0.5 whitespace-nowrap">
-                  {t.label}
+                <span className="mt-0.5 line-clamp-2">
+                  {t.shortLabel ?? t.label}
                   {t.locked && <span className="sr-only"> (protégé par mot de passe)</span>}
                 </span>
               </Link>

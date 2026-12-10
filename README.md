@@ -44,7 +44,7 @@ L'app est protégée par un **code d'accès commun** à l'équipe. Sans le code,
 Le mécanisme est dans `lib/auth.ts` + `middleware.ts` + `app/api/acces/route.ts`.
 
 ## Menu d'applications (accueil)
-Après le code d'accès, l'app s'ouvre sur un menu de tuiles (`/`) : Objets trouvés, Inventaire, Bons Cadeaux. Chaque module a un bouton **Accueil** (icône grille, en haut à gauche) pour revenir au menu.
+Après le code d'accès, l'app s'ouvre sur un menu de tuiles (`/`) : Objets trouvés, Inventaire, Bons Cadeaux, Gestion des Stocks F&B. Chaque module a un bouton **Accueil** (icône grille, en haut à gauche) pour revenir au menu.
 - Les modules sont déclarés dans `lib/modules.ts` (nom, icône, couleur, adresse). Pour en ajouter un : une entrée dans ce fichier + une page `app/<adresse>/page.tsx`.
 - L'inventaire est à l'adresse `/inventaire`.
 
@@ -63,6 +63,54 @@ Onglet séparé (`/bons-cadeaux`) pour gérer les bons cadeaux : nom, nombre, va
 - Vérifié côté serveur à chaque appel (`lib/admin-guard.ts`) : sans mot de passe admin, l'API répond 403.
 - Se reverrouille en quittant l'onglet, avec le bouton « Verrouiller » et à la fermeture de l'app.
 - Pour changer le mot de passe : modifier `ADMIN_CODE` dans Vercel puis redéployer.
+
+## Module « Gestion des Stocks F&B » (administrateur)
+Module `/stocks-fnb` pour la direction F&B : on dépose un **bon de livraison fournisseur** (PDF, photo ou Excel), Claude en extrait les lignes, l'app les rapproche des produits Odoo, puis **un humain valide** avant que la réception (`stock.picking`) soit créée sur `magicparc.odoo.com`. Les modifications après coup (bon corrigé, erreur de comptage) sont suivies par versions et répercutées dans Odoo (mise à jour de la réception, ajustement d'inventaire ou réception complémentaire).
+
+**Accès réservé aux administrateurs** — une personne qui n'a que le code d'équipe ne peut ni voir les bons ni appeler l'API :
+- Mot de passe : `FNB_ADMIN_CODE` dans Vercel ; si cette variable est vide, c'est `ADMIN_CODE` (le même que les Bons Cadeaux) qui s'applique. Conseil : définir un `FNB_ADMIN_CODE` distinct si les personnes autorisées ne sont pas les mêmes.
+- Déverrouiller les Bons Cadeaux **n'ouvre pas** ce module (cookie séparé `imp_admin_fnb`, signé HMAC).
+- Double contrôle côté serveur : `middleware.ts` refuse toute requête `/api/fnb/*` sans le cookie admin F&B (403), et chaque route le revérifie (`lib/fnb/guard.ts`). Odoo et Claude ne sont jamais appelés depuis le navigateur.
+- Se reverrouille en quittant le module, avec le bouton « Verrouiller » et à la fermeture de l'app. Mauvais mot de passe : réponse ralentie (800 ms).
+
+Fonctionnement :
+- **Nouveau bon** (`/stocks-fnb/nouveau`) : PDF, photo (réduite automatiquement dans le navigateur) ou Excel, **4,4 Mo max** (limite Vercel de 4,5 Mo par requête) — au-delà, message clair invitant à compresser ou découper le fichier. Un Excel contenant plusieurs livraisons crée un bon par livraison.
+- **Rapprochement** : code-barres → référence interne → référence fournisseur → nom (Claude départage les 5 meilleurs candidats). Couleurs : vert ≥ 85 %, jaune ≥ 60 %, rouge sinon. Produit introuvable : création dans Odoo depuis l'écran.
+- **Import** : simulation (dry-run) par défaut, puis création de la réception en brouillon/confirmée ; la **validation** dans Odoo demande une double confirmation. Origine `AI-BL-<n° du bon>`.
+- Historique, statuts, vue avant/après des versions, bouton « Marquer comme modifié ».
+
+Décisions MVP : Odoo **16 à 18** (JSON-RPC, plan **Custom** requis pour l'API) · quantités dans l'**unité Odoo du produit**, avec avertissement si l'unité du bon diffère (conversion par conditionnement en V2) · **pas de prix** sur les mouvements · réceptions **libres** (sans bon de commande) · un seul entrepôt, type « Réceptions » détecté automatiquement · utilisateur Odoo technique *Inventaire : Administrateur* + *Achats : Utilisateur*.
+
+### Configuration (Vercel → Settings → Environment Variables, Production + Preview)
+| Variable | Rôle |
+|---|---|
+| `FNB_ADMIN_CODE` | Mot de passe du module (facultatif : `ADMIN_CODE` sinon) |
+| `ODOO_URL` | `https://magicparc.odoo.com` |
+| `ODOO_DB` | Nom de la base (généralement `magicparc`) |
+| `ODOO_USERNAME` | Identifiant du compte bot Odoo |
+| `ODOO_API_KEY` | Clé API du compte bot |
+| `RECEIPTS_PICKING_TYPE_ID` | Facultatif : id du type « Réceptions » (détecté sinon) |
+| `ANTHROPIC_API_KEY` | Clé API Claude (platform.claude.com) |
+| `CLAUDE_MODEL` | Facultatif (défaut `claude-sonnet-5-5`) |
+| `ODOO_DEBUG` | Facultatif : `1` pour journaliser chaque appel Odoo |
+
+Les bons sont stockés dans la même base Neon que le reste (table `fnb_sessions`, créée automatiquement). L'extraction peut durer jusqu'à 300 s (`maxDuration`, plan Vercel Pro).
+
+### Préparer Odoo
+1. *Paramètres → Utilisateurs → Nouveau* : `Stock AI Bot`, utilisateur interne, droits **Inventaire : Administrateur** (nécessaire pour les ajustements d'inventaire) et **Achats : Utilisateur**.
+2. Se connecter avec ce compte → *Préférences → Sécurité du compte → Nouvelle clé API* → copier la clé dans `ODOO_API_KEY` (noter la date d'expiration).
+3. Vérifier : `npm run fnb:odoo-check` (avec un `.env.local` rempli) affiche la version, les droits du bot et les types de réception ; dans l'app, le bandeau en haut de la liste des bons fait le même test.
+4. Pour un bon rapprochement : codes-barres / références internes renseignés sur les produits, références fournisseur dans l'onglet *Achats*.
+
+### Tester sans Odoo ni vrais bons
+```bash
+npm run fnb:mock-odoo        # faux Odoo 18 sur http://localhost:8069 (ODOO_VERSION=16 pour tester la v16)
+npm run fnb:samples          # régénère les bons d'exemple fictifs dans samples/fnb/
+npm test                     # tests du calcul des écarts entre versions
+```
+Puis `ODOO_URL=http://localhost:8069` (base, identifiant et clé quelconques) dans `.env.local`.
+
+Détails techniques : `docs/stocks-fnb-architecture.md`.
 
 ## Développement local
 ```bash
@@ -85,6 +133,11 @@ components/                Carte, formulaire, sélecteur photo, compteur, toasts
 lib/                       Base de données, validation, départements, auth, compression image
 public/sw.js               Service worker
 db/schema.sql              Schéma Postgres
+app/stocks-fnb/            Module Gestion des Stocks F&B (layout = verrou admin)
+app/api/fnb/               API du module (admin, extract, match, import, sessions, odoo/*)
+lib/fnb/                   Odoo, Claude, rapprochement, réceptions, versions, stockage
+components/fnb/            Écrans du module (+ ui/ : boutons, badges, dialogues)
+scripts/fnb-*.mjs          Vérification Odoo, faux Odoo, génération d'exemples
 ```
 
 ## Charte graphique
