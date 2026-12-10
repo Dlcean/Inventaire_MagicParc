@@ -288,11 +288,14 @@ class OdooClient {
     error?: string;
     hint?: string;
   }> {
-    const mode = this.config.mode;
+    // Mode lu sans lever d'erreur : une configuration incomplète doit s'afficher dans le bandeau,
+    // pas faire planter la route (readConfig() lève une OdooError si une variable manque).
+    const mode = process.env.ODOO_API_MODE === "json2" ? "json2" : "jsonrpc";
     const warnings: string[] = [];
     let serverVersion: string | undefined;
     let versionSupported: boolean | undefined;
     try {
+      void this.config; // vérifie la présence des 4 variables Odoo
       const v = await this.version();
       serverVersion = v.serverVersion;
       versionSupported = v.major >= SUPPORTED_ODOO.min && v.major <= SUPPORTED_ODOO.max;
@@ -343,6 +346,12 @@ export const SUPPORTED_ODOO = { min: 16, max: 18 } as const;
  */
 export function explainOdooError(message: string, serverReachable: boolean): string {
   const m = message.toLowerCase();
+  if (m.includes("configuration odoo incomplète")) {
+    return "Ajouter la ou les variables indiquées dans Vercel (Settings → Environment Variables, cocher Production), puis Redeploy.";
+  }
+  if (m.includes("non json")) {
+    return "L'adresse ne répond pas comme un serveur Odoo : ODOO_URL doit être exactement https://magicparc.odoo.com (sans /odoo ni /web à la fin).";
+  }
   if (!serverReachable || m.includes("injoignable")) {
     return "Serveur Odoo injoignable : vérifier ODOO_URL (ex. https://magicparc.odoo.com).";
   }

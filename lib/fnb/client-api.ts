@@ -35,7 +35,7 @@ export async function api<T>(url: string, init?: RequestInit & { json?: unknown 
   if (!body && (res.status === 504 || res.status === 502)) {
     throw new Error("Le traitement a pris trop de temps. Réessayer ; si le problème persiste, découper le document.");
   }
-  if (!body) throw new Error(`Réponse invalide du serveur (HTTP ${res.status})`);
+  if (!body) throw new Error(`Erreur du serveur de l'application (HTTP ${res.status}). Réessayer ; si cela persiste, consulter les journaux Vercel (onglet Logs).`);
   if (!body.ok) throw new Error(body.error ?? "Une erreur est survenue.");
   return body.data;
 }
