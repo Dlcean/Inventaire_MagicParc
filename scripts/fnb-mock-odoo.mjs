@@ -29,7 +29,7 @@ const MOVE_UOM = process.env.MOCK_ODOO_MOVE_UOM ?? "product_uom";
 const tracking = (tracked) => (MAJOR >= 18 ? { is_storable: tracked, type: "consu" } : { type: tracked ? "product" : "consu" });
 const product = (id, name, extra = {}) => ({
   id, name, display_name: extra.default_code ? `[${extra.default_code}] ${name}` : name,
-  barcode: false, default_code: false, uom_id: UNITS, standard_price: 0, product_tmpl_id: [id, name], active: true,
+  barcode: false, default_code: false, uom_id: UNITS, standard_price: 0, product_tmpl_id: [id, name], active: true, categ_id: [1, "All"],
   ...tracking(extra.tracked ?? true), ...extra,
 });
 
@@ -45,6 +45,9 @@ const db = {
     product(21, "Pain hot-dog 60g", { default_code: "AE-1201" }),
     product(22, "Saucisse de veau", { uom_id: KG }),
     product(23, "Ketchup seau 5kg"),
+    // Catalogue de vente (caisse) : noms différents de ceux des fournisseurs
+    product(30, "Thé froid saveur pêche 50cl", { tracked: false, categ_id: [2, "Boissons sans alcool"] }),
+    product(31, "Aperol Spritz", { tracked: false, categ_id: [3, "Cocktails"] }),
   ],
   "product.supplierinfo": [
     { id: 1, product_code: "SUP-777", product_id: false, product_tmpl_id: [20, "Frites surgelées 9mm 2.5kg"], partner_id: [51, "Alimentation Exemple Sàrl"] },
@@ -73,7 +76,7 @@ const FIELDS = {
   "stock.move": f("id", "name", "state", "picking_id", "product_id", "product_uom_qty", MOVE_UOM, "location_id", "location_dest_id",
     ...(MAJOR >= 17 ? ["quantity", "picked"] : ["quantity_done"])),
   "stock.picking": f("id", "name", "state", "origin", "partner_id", "picking_type_id", "location_id", "location_dest_id", "scheduled_date", "move_ids"),
-  "product.product": f("id", "name", "display_name", "barcode", "default_code", "uom_id", "standard_price", "product_tmpl_id", "active", "type",
+  "product.product": f("id", "name", "display_name", "barcode", "default_code", "uom_id", "standard_price", "product_tmpl_id", "active", "type", "categ_id",
     MAJOR >= 18 && "is_storable", MAJOR < 19 && "uom_po_id"),
   "res.partner": f("id", "name", "display_name", "is_company", !NO_PURCHASE && "supplier_rank"),
 };

@@ -1,6 +1,7 @@
 import "server-only";
 
-import { scoreCandidates } from "./claude";
+import { findAliases, aliasKey } from "./aliases";
+import { matchAgainstCatalog, scoreCandidates, type CatalogProduct } from "./claude";
 import { m2oId, m2oName, odoo, type OdooDomain, type OdooMany2one } from "./odoo";
 import type { Line, ProductCandidate } from "./types";
 
@@ -10,8 +11,11 @@ import type { Line, ProductCandidate } from "./types";
  * Ordre de priorité (cahier des charges) :
  *   1. barcode exact
  *   2. SKU exact : default_code interne, PUIS référence fournisseur (product.supplierinfo.product_code)
- *   3. nom ilike + pré-score local, puis Claude score les 5 meilleurs candidats
- *   4. aucun match → statut "new_product" (création proposée dans l'UI)
+ *   3. mémoire : désignation déjà validée par une personne sur un bon précédent (même fournisseur d'abord)
+ *   4. nom ilike + pré-score local, puis Claude score les 5 meilleurs candidats
+ *   5. lignes encore sans produit : Claude cherche dans TOUT le catalogue Odoo (noms différents
+ *      du bon : « coca 33cl » → « Coca-Cola Classic 33cl »)
+ *   6. aucun match → statut "new_product" (création proposée dans l'UI)
  *
  * Les lignes déjà validées manuellement (status "manual") ne sont jamais écrasées.
  */
@@ -48,9 +52,10 @@ function toCandidate(p: OdooProduct, score: number): ProductCandidate {
   };
 }
 
-function applyMatch(line: Line, c: ProductCandidate, method: Line["matchMethod"], confidence: number): Line {
+function applyMatch(line: Line, c: ProductCandidate, method: Line["matchMethod"], confidence: number, reason?: string): Line {
   return {
     ...line,
+    matchReason: reason,
     matchedProductId: c.id,
     matchedProductName: c.name,
     matchedUomId: c.uomId,
@@ -157,6 +162,11 @@ export async function matchLines(lines: Line[], opts: { supplierPartnerId?: numb
     else fuzzy.push(line);
   }
 
+  // --- 3. Mémoire des correspondances validées ---
+  const remembered = await applyMemory(fuzzy, opts.supplierPartnerId);
+  for (const [id, l] of remembered) result.set(id, l);
+  fuzzy.splice(0, fuzzy.length, ...fuzzy.filter((l) => !remembered.has(l.id)));
+
   // --- 3. Recherche floue par nom + scoring Claude ---
   const candidatesByLine = new Map<string, ProductCandidate[]>();
   await Promise.all(
@@ -187,6 +197,7 @@ export async function matchLines(lines: Line[], opts: { supplierPartnerId?: numb
     }
   }
 
+  const scored = new Map<string, ProductCandidate[]>();
   for (const line of fuzzy) {
     let cands = candidatesByLine.get(line.id) ?? [];
     const scores = claudeScores.get(line.id);
@@ -194,9 +205,23 @@ export async function matchLines(lines: Line[], opts: { supplierPartnerId?: numb
       const s = new Map(scores.map((x) => [x.productId, x.score]));
       cands = cands.map((c) => ({ ...c, score: s.get(c.id) ?? c.score * 0.5 })).sort((a, b) => b.score - a.score);
     }
+    scored.set(line.id, cands);
+  }
+
+  // --- 5. Reconnaissance sur tout le catalogue pour les lignes encore sans bon candidat ---
+  const weak = fuzzy.filter((l) => !((scored.get(l.id) ?? [])[0]?.score >= CONFIDENCE.MEDIUM));
+  const catalogMatches = useClaude && weak.length ? await recognizeInCatalog(weak) : new Map<string, ProductCandidate & { reason: string }>();
+
+  for (const line of fuzzy) {
+    let cands = scored.get(line.id) ?? [];
     const best = cands[0];
+    const cat = catalogMatches.get(line.id);
     if (best && best.score >= CONFIDENCE.MEDIUM) {
       result.set(line.id, { ...applyMatch(line, best, "fuzzy", best.score), candidates: cands });
+    } else if (cat && cat.score >= CONFIDENCE.MEDIUM) {
+      const { reason, ...c } = cat;
+      cands = [c, ...cands.filter((x) => x.id !== c.id)].slice(0, 6);
+      result.set(line.id, { ...applyMatch(line, c, "catalog", c.score, reason), candidates: cands });
     } else {
       // --- 4. Aucun match satisfaisant → création proposée ---
       result.set(line.id, {
@@ -206,7 +231,8 @@ export async function matchLines(lines: Line[], opts: { supplierPartnerId?: numb
         matchedUomId: undefined,
         matchedUomName: undefined,
         matchMethod: undefined,
-        candidates: cands,
+        matchReason: cat?.reason,
+        candidates: cat && cat.score > 0 ? [cat, ...cands.filter((x) => x.id !== cat.id)].slice(0, 6) : cands,
         confidence: best?.score ?? 0,
         status: cands.length ? "pending" : "new_product",
       });
@@ -214,6 +240,82 @@ export async function matchLines(lines: Line[], opts: { supplierPartnerId?: numb
   }
 
   return lines.map((l) => result.get(l.id)!);
+}
+
+/** Étape 3 : applique les correspondances mémorisées dont le produit existe toujours (actif) dans Odoo. */
+async function applyMemory(lines: Line[], supplierId?: number): Promise<Map<string, Line>> {
+  const out = new Map<string, Line>();
+  if (!lines.length) return out;
+  let aliases;
+  try {
+    aliases = await findAliases(lines.map((l) => l.rawDescription), supplierId);
+  } catch (err) {
+    console.warn("[matching] mémoire indisponible :", err instanceof Error ? err.message : err);
+    return out;
+  }
+  if (!aliases.size) return out;
+  const ids = [...new Set([...aliases.values()].map((a) => a.productId))];
+  const prods = await odoo.searchRead<OdooProduct>("product.product", [["id", "in", ids]], PRODUCT_FIELDS);
+  const byId = new Map(prods.map((p) => [p.id, p]));
+  for (const line of lines) {
+    const a = aliases.get(aliasKey(line.rawDescription));
+    const p = a && byId.get(a.productId);
+    if (!a || !p) continue;
+    const sameSupplier = !!supplierId && a.supplierId === supplierId;
+    const conf = sameSupplier ? 0.98 : 0.9;
+    const reason = `Déjà validé${sameSupplier ? " pour ce fournisseur" : ""} le ${a.updatedAt.slice(0, 10)}`;
+    out.set(line.id, applyMatch(line, toCandidate(p, conf), "memory", conf, reason));
+  }
+  return out;
+}
+
+/** Catalogue complet (id + nom) mis en cache quelques minutes : relu par Claude pour les noms éloignés. */
+const CATALOG_MAX = 5000;
+const CATALOG_TTL_MS = 10 * 60 * 1000;
+let catalogCache: { at: number; products: Array<CatalogProduct & { p: OdooProduct }> } | null = null;
+
+async function loadCatalog(): Promise<Array<CatalogProduct & { p: OdooProduct }>> {
+  if (catalogCache && Date.now() - catalogCache.at < CATALOG_TTL_MS) return catalogCache.products;
+  const prods = await odoo.searchRead<OdooProduct & { categ_id?: OdooMany2one }>(
+    "product.product",
+    [],
+    [...PRODUCT_FIELDS, "categ_id"],
+    { limit: CATALOG_MAX + 1, order: "id" },
+  );
+  if (prods.length > CATALOG_MAX) {
+    console.warn(`[matching] catalogue > ${CATALOG_MAX} produits : reconnaissance globale désactivée`);
+    catalogCache = { at: Date.now(), products: [] };
+    return [];
+  }
+  const products = prods.map((p) => ({
+    id: p.id,
+    name: p.display_name || p.name,
+    defaultCode: p.default_code || undefined,
+    category: m2oName(p.categ_id),
+    p,
+  }));
+  catalogCache = { at: Date.now(), products };
+  return products;
+}
+
+async function recognizeInCatalog(lines: Line[]): Promise<Map<string, ProductCandidate & { reason: string }>> {
+  const out = new Map<string, ProductCandidate & { reason: string }>();
+  try {
+    const catalog = await loadCatalog();
+    if (!catalog.length) return out;
+    const matches = await matchAgainstCatalog(
+      lines.map((l) => ({ lineId: l.id, description: l.rawDescription, uom: l.uom, qty: l.qty })),
+      catalog.map(({ p: _p, ...c }) => c),
+    );
+    const byId = new Map(catalog.map((c) => [c.id, c.p]));
+    for (const [lineId, m] of matches) {
+      const p = m.productId ? byId.get(m.productId) : undefined;
+      if (p) out.set(lineId, { ...toCandidate(p, m.confidence), reason: m.reason });
+    }
+  } catch (err) {
+    console.error("[matching] reconnaissance catalogue indisponible", err);
+  }
+  return out;
 }
 
 let supplierInfoCache: boolean | undefined;

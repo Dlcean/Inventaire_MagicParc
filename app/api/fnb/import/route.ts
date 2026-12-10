@@ -1,5 +1,6 @@
 import { fail, handleError, ok } from "@/lib/fnb/api";
 import { denyUnlessFnbAdmin } from "@/lib/fnb/guard";
+import { rememberLines } from "@/lib/fnb/aliases";
 import { applyAdjustment, importSession, planAdjustment, refreshPickingState } from "@/lib/fnb/receipt";
 import { currentVersion, getSession, saveSession } from "@/lib/fnb/session";
 import { ImportRequestSchema } from "@/lib/fnb/validation";
@@ -46,6 +47,8 @@ export async function POST(req: Request) {
         session.importedVersion = currentVersion(session).version;
         session.markedModified = false;
         await saveSession(session);
+        // Import validé par une personne : toutes les correspondances du bon sont mémorisées.
+        await rememberLines(session.lines, session.supplierPartnerId);
       }
       console.info(`[import] session=${session.id} dryRun=${body.dryRun} picking=${report.pickingName ?? "-"}`);
       return ok({ report, session });

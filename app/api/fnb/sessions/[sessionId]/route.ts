@@ -1,5 +1,6 @@
 import { fail, handleError, ok } from "@/lib/fnb/api";
 import { denyUnlessFnbAdmin } from "@/lib/fnb/guard";
+import { rememberLines } from "@/lib/fnb/aliases";
 import { refreshPickingState } from "@/lib/fnb/receipt";
 import { commitVersion, deleteSession, getSession, saveSession } from "@/lib/fnb/session";
 import { PatchSessionSchema } from "@/lib/fnb/validation";
@@ -56,6 +57,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
     if (body.lines) {
       commitVersion(session, body.lines, "manual_edit", body.note || "Édition manuelle");
+      // Choix manuels = correspondances validées par une personne → mémorisées pour les prochains bons.
+      await rememberLines(body.lines.filter((l) => l.status === "manual"), session.supplierPartnerId);
       if (session.status === "draft" || session.status === "matched") {
         session.status = body.lines.length && body.lines.every((l) => l.matchedProductId) ? "matched" : "draft";
       }

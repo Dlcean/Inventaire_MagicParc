@@ -128,9 +128,14 @@ async function productUoms(
   );
 }
 
-/** Avertissement : un produit sans suivi de stock est reçu sans que la quantité en stock change. */
-function stockTrackingWarning(name: string): string {
-  return `« ${name} » : le suivi de stock n'est pas activé sur ce produit dans Odoo (case « Suivre l'inventaire ») — la réception sera enregistrée mais la quantité en stock ne changera pas.`;
+/**
+ * Information (non bloquante) : produits sans « Suivre l'inventaire ».
+ * La réception est enregistrée normalement dans Odoo ; seule la quantité en stock n'évolue pas
+ * tant que le suivi n'est pas activé. Un seul message pour tout le bon.
+ */
+function stockTrackingInfo(count: number, total: number): string {
+  const what = count === total ? (total > 1 ? "Aucun de ces produits n'a" : "Ce produit n'a pas") : `${count} produit(s) sur ${total} n'ont pas`;
+  return `Info : ${what} le suivi de l'inventaire activé dans Odoo. La réception est quand même enregistrée (historique des livraisons) ; les quantités en stock seront suivies dès que la case « Suivre l'inventaire » sera cochée.`;
 }
 
 function moveValues(ctx: ReceiptContext, m: { productId: number; qty: number; uomId: number; name: string }) {
@@ -211,15 +216,14 @@ export async function importSession(
   const moves = lines.map((l) => {
     const p = uoms.get(l.matchedProductId!);
     if (!p) throw new ImportError(`Produit Odoo ${l.matchedProductId} introuvable ou archivé.`);
-    if (!p.tracksStock && !notTracked.has(l.matchedProductId!)) {
-      notTracked.add(l.matchedProductId!);
-      warnings.push(stockTrackingWarning(p.name));
-    }
+    if (!p.tracksStock) notTracked.add(l.matchedProductId!);
     // Décision MVP : pas de conversion d'unité, avertissement seulement.
     const uomMsg = uomWarning(l.uom, p.uomName);
     if (uomMsg) warnings.push(`« ${l.rawDescription} » (${l.qty}) — ${uomMsg}`);
-    return { productId: l.matchedProductId!, productName: p.name, qty: l.qty, uomId: p.uomId, name: l.rawDescription };
+    // Description du mouvement = nom officiel Odoo (la désignation du bon reste dans l'historique de l'app).
+    return { productId: l.matchedProductId!, productName: p.name, qty: l.qty, uomId: p.uomId, name: p.name };
   });
+  if (notTracked.size) warnings.push(stockTrackingInfo(notTracked.size, uoms.size));
 
   const report: ImportReport = {
     dryRun: opts.dryRun,

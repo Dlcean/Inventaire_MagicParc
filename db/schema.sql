@@ -69,3 +69,15 @@ CREATE TABLE IF NOT EXISTS fnb_sessions (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS fnb_sessions_created_idx ON fnb_sessions (created_at DESC);
+
+-- Mémoire « désignation du bon → produit Odoo » (réconciliation des noms)
+CREATE TABLE IF NOT EXISTS fnb_product_aliases (
+  supplier_id INTEGER NOT NULL DEFAULT 0,
+  alias_key TEXT NOT NULL,
+  raw_description TEXT NOT NULL,
+  product_id INTEGER NOT NULL,
+  product_name TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (supplier_id, alias_key)
+);
+CREATE INDEX IF NOT EXISTS fnb_product_aliases_key_idx ON fnb_product_aliases (alias_key);

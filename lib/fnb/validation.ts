@@ -15,7 +15,8 @@ export const LineSchema = z.object({
   matchedProductName: z.string().optional(),
   matchedUomId: z.number().int().positive().optional(),
   matchedUomName: z.string().optional(),
-  matchMethod: z.enum(["barcode", "sku", "fuzzy", "manual", "created"]).optional(),
+  matchMethod: z.enum(["barcode", "sku", "memory", "fuzzy", "catalog", "manual", "created"]).optional(),
+  matchReason: z.string().max(300).optional(),
   confidence: z.number().min(0).max(1),
   status: z.enum(["pending", "matched", "manual", "new_product"]),
   candidates: z

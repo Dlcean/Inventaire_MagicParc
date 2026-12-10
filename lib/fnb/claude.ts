@@ -283,4 +283,72 @@ Un format différent (33cl vs 50cl, 6x vs 24x) doit faire chuter fortement le sc
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Reconnaissance sur tout le catalogue Odoo (lignes sans bon candidat)
+// ---------------------------------------------------------------------------
+
+const CatalogSchema = z.object({
+  results: z.array(
+    z.object({
+      lineId: z.string(),
+      productId: z.number().nullable().describe("id du produit Odoo correspondant, ou null si aucun ne correspond"),
+      confidence: z.number().describe("Probabilité 0-1 que ce soit exactement le même article"),
+      reason: z.string().describe("Justification courte en français (max 15 mots)"),
+    }),
+  ),
+});
+
+export type CatalogProduct = { id: number; name: string; defaultCode?: string; category?: string };
+export type CatalogMatch = { productId: number | null; confidence: number; reason: string };
+
+const CATALOG_SYSTEM_PROMPT = `Tu rapproches des lignes de bons de livraison fournisseur avec le catalogue produits Odoo d'un service F&B (parc de loisirs, Suisse romande).
+Les fournisseurs écrivent les articles à leur façon (abréviations, marques raccourcies, fautes, allemand) : « coca 33cl » = « Coca-Cola Classic 33cl », « Henniez verte 50cl » = « Henniez Légère 50cl », etc.
+Pour chaque ligne, choisis dans le catalogue fourni LE produit qui est exactement le même article, ou null.
+
+Règles strictes :
+- Même produit ET même contenance/format. 33cl ≠ 50cl, bouteille 70cl ou 1L ≠ dose servie au bar (4cl, 1dl, verre).
+- Une matière première ou une bouteille achetée n'est PAS un plat, un cocktail ou une boisson préparée du catalogue de vente (Aperol 1L ≠ Aperol Spritz ; Lait 1L ≠ Caffè Latte ; frites surgelées 2.5kg ≠ portion de frites).
+- Si la contenance n'est pas précisée d'un côté mais que le produit est sans ambiguïté le même, confiance modérée (0.6-0.75).
+- En cas de doute réel, réponds null : un produit non reconnu sera créé ou choisi par une personne, une erreur fausserait le stock.
+- N'utilise que des id présents dans le catalogue.`;
+
+/**
+ * Demande à Claude de reconnaître chaque ligne dans le catalogue complet (id + nom).
+ * Le catalogue est placé dans le prompt système avec mise en cache (relu au tarif cache
+ * d'un bon à l'autre tant qu'il ne change pas).
+ */
+export async function matchAgainstCatalog(
+  lines: Array<{ lineId: string; description: string; uom?: string; qty?: number }>,
+  catalog: CatalogProduct[],
+): Promise<Map<string, CatalogMatch>> {
+  const out = new Map<string, CatalogMatch>();
+  if (!lines.length || !catalog.length) return out;
+  const catalogText = catalog
+    .map((p) => `${p.id}\t${p.name}${p.defaultCode ? `\t[${p.defaultCode}]` : ""}${p.category ? `\t(${p.category})` : ""}`)
+    .join("\n");
+
+  const response = await getClient().beta.messages.parse({
+    model: MODEL,
+    max_tokens: 16000,
+    betas: [FALLBACK_BETA],
+    fallbacks: "default",
+    system: [
+      { type: "text", text: CATALOG_SYSTEM_PROMPT },
+      { type: "text", text: `Catalogue produits Odoo (id<TAB>nom<TAB>[référence]<TAB>(catégorie)) :\n${catalogText}`, cache_control: { type: "ephemeral" } },
+    ],
+    messages: [{ role: "user", content: `Lignes du bon à reconnaître (JSON) :\n${JSON.stringify(lines, null, 1)}` }],
+    output_config: { format: betaZodOutputFormat(CatalogSchema) },
+  });
+
+  if (response.stop_reason === "refusal" || !response.parsed_output) return out;
+  const ids = new Set(catalog.map((p) => p.id));
+  const lineIds = new Set(lines.map((l) => l.lineId));
+  for (const r of response.parsed_output.results) {
+    if (!lineIds.has(r.lineId)) continue;
+    const productId = r.productId !== null && ids.has(r.productId) ? r.productId : null;
+    out.set(r.lineId, { productId, confidence: productId ? Math.min(1, Math.max(0, r.confidence)) : 0, reason: r.reason.slice(0, 300) });
+  }
+  return out;
+}
+
 export const CLAUDE_MODEL = MODEL;

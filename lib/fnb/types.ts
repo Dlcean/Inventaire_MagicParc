@@ -8,7 +8,7 @@ export type SourceType = "pdf" | "image" | "excel";
 export type LineStatus = "pending" | "matched" | "manual" | "new_product";
 
 /** Méthode qui a produit le rapprochement d'une ligne avec un produit Odoo. */
-export type MatchMethod = "barcode" | "sku" | "fuzzy" | "manual" | "created";
+export type MatchMethod = "barcode" | "sku" | "memory" | "fuzzy" | "catalog" | "manual" | "created";
 
 export type Line = {
   id: string;
@@ -23,6 +23,8 @@ export type Line = {
   matchedUomId?: number; // uom.uom id du produit Odoo (utilisé pour le stock.move)
   matchedUomName?: string; // nom de l'unité Odoo (comparée à l'unité du bon)
   matchMethod?: MatchMethod;
+  /** Explication courte du rapprochement (ex. « coca 33cl = Coca-Cola Classic 33cl »). */
+  matchReason?: string;
   /** Confiance 0-1 : extraction puis remplacée par la confiance du matching. */
   confidence: number;
   status: LineStatus;

@@ -15,7 +15,9 @@ import { ConfidenceIndicator, confidenceLevel } from "./StatusBadges";
 const METHOD_LABEL: Record<MatchMethod, string> = {
   barcode: "Code-barres",
   sku: "Référence",
+  memory: "Mémorisé",
   fuzzy: "IA",
+  catalog: "IA catalogue",
   manual: "Manuel",
   created: "Créé",
 };
@@ -46,6 +48,7 @@ export function LineReconciliationTable({
       matchedUomId: p.uomId,
       matchedUomName: p.uomName,
       matchMethod: created ? "created" : "manual",
+      matchReason: undefined,
       confidence: 1,
       status: "manual",
     });
@@ -147,7 +150,16 @@ export function LineReconciliationTable({
                   >
                     <span className="min-w-0">
                       {line.matchedProductId ? (
-                        <span className="block truncate font-medium">{line.matchedProductName}</span>
+                        <>
+                          <span className="block truncate font-medium" title="Nom officiel Odoo importé">
+                            {line.matchedProductName}
+                          </span>
+                          {line.matchReason && (
+                            <span className="block truncate text-xs text-muted-foreground" title={line.matchReason}>
+                              {line.matchReason}
+                            </span>
+                          )}
+                        </>
                       ) : line.status === "new_product" ? (
                         "Aucun produit trouvé — créer ?"
                       ) : (
