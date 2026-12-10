@@ -141,3 +141,37 @@ export type ImportReport = {
   moves: Array<{ productId: number; productName?: string; qty: number; uomId: number; name: string }>;
   warnings: string[];
 };
+
+// ---------------------------------------------------------------------------
+// Tableau de bord du stock
+// ---------------------------------------------------------------------------
+
+export type StockStatus = "out" | "low" | "ok" | "untracked";
+
+export type StockRow = {
+  productId: number;
+  name: string;
+  defaultCode?: string;
+  category?: string;
+  uomId?: number;
+  uomName?: string;
+  /** Case « Suivre l'inventaire » cochée dans Odoo. */
+  tracksStock: boolean;
+  /** Quantité en stock (Odoo qty_available) — uniquement si le suivi est activé. */
+  qtyAvailable?: number;
+  /** Quantité attendue (réceptions non encore validées). */
+  incomingQty?: number;
+  status: StockStatus;
+  lastReceivedAt?: string;
+  lastReceivedQty?: number;
+  lastSupplier?: string;
+  receivedViaApp: boolean;
+};
+
+export type StockOverview = {
+  threshold: number;
+  generatedAt: string;
+  truncated: boolean;
+  counts: { tracked: number; low: number; out: number; untracked: number };
+  rows: StockRow[];
+};

@@ -65,7 +65,11 @@ const db = {
   "stock.warehouse": [{ id: 1, name: "Magic Parc", lot_stock_id: [8, "WH/Stock"] }],
   "stock.picking": [],
   "stock.move": [],
-  "stock.quant": [{ id: 1, product_id: [10, "Coca"], location_id: [8, "WH/Stock"], quantity: 100 }],
+  "stock.quant": [
+    { id: 1, product_id: [10, "Coca"], location_id: [8, "WH/Stock"], quantity: 100 },
+    { id: 2, product_id: [12, "Henniez"], location_id: [8, "WH/Stock"], quantity: 18 },
+    { id: 3, product_id: [22, "Saucisse de veau"], location_id: [8, "WH/Stock"], quantity: 42.5 },
+  ],
   "uom.uom": [{ id: 1, name: "Units" }, { id: 2, name: "kg" }, { id: 3, name: "L" }],
 };
 
@@ -76,7 +80,7 @@ const FIELDS = {
   "stock.move": f("id", "name", "state", "picking_id", "product_id", "product_uom_qty", MOVE_UOM, "location_id", "location_dest_id",
     ...(MAJOR >= 17 ? ["quantity", "picked"] : ["quantity_done"])),
   "stock.picking": f("id", "name", "state", "origin", "partner_id", "picking_type_id", "location_id", "location_dest_id", "scheduled_date", "move_ids"),
-  "product.product": f("id", "name", "display_name", "barcode", "default_code", "uom_id", "standard_price", "product_tmpl_id", "active", "type", "categ_id",
+  "product.product": f("id", "name", "display_name", "barcode", "default_code", "uom_id", "standard_price", "product_tmpl_id", "active", "type", "categ_id", "qty_available", "incoming_qty",
     MAJOR >= 18 && "is_storable", MAJOR < 19 && "uom_po_id"),
   "res.partner": f("id", "name", "display_name", "is_company", !NO_PURCHASE && "supplier_rank"),
 };
@@ -155,6 +159,8 @@ function execute(model, method, args, kw) {
       if (kw.order) checkFields(model, [String(kw.order).split(" ")[0]]);
       let r = rows.filter((x) => match(x, args[0]));
       if (kw.limit) r = r.slice(0, kw.limit);
+      // Champs calculés du stock (comme Odoo) : quants + mouvements entrants validés / en attente.
+      if (model === "product.product") r = r.map((p) => ({ ...p, ...stockOf(p) }));
       return r;
     }
     case "create": {
@@ -204,6 +210,16 @@ function execute(model, method, args, kw) {
     default:
       throw new Error(`méthode non gérée par le mock : ${model}.${method}`);
   }
+}
+
+function stockOf(p) {
+  const tracked = MAJOR >= 18 ? p.is_storable : p.type === "product";
+  if (!tracked) return { qty_available: 0, incoming_qty: 0 };
+  const moves = (db["stock.move"] ?? []).filter((m) => m.product_id?.[0] === p.id);
+  const quants = (db["stock.quant"] ?? []).filter((q) => q.product_id?.[0] === p.id).reduce((a, q) => a + (q.quantity ?? 0), 0);
+  const done = moves.filter((m) => m.state === "done").reduce((a, m) => a + m.product_uom_qty, 0);
+  const incoming = moves.filter((m) => m.state !== "done" && m.state !== "cancel").reduce((a, m) => a + m.product_uom_qty, 0);
+  return { qty_available: quants + done, incoming_qty: incoming };
 }
 
 http
