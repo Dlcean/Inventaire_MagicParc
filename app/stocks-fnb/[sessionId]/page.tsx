@@ -550,6 +550,17 @@ function ImportReportView({ report }: { report: ImportReport }) {
         {report.moves.map((m, i) => (
           <li key={i}>
             {m.productName ?? `Produit #${m.productId}`} : {formatQty(m.qty)} (unité #{m.uomId})
+            {m.unitCost !== undefined && (
+              <span className="text-muted-foreground">
+                {" "}
+                · prix d&apos;achat Odoo {m.unitCost.toFixed(2)} CHF
+                {m.bonPrice === undefined
+                  ? " (fiche produit, pas de prix sur le bon)"
+                  : Math.abs(m.bonPrice - m.unitCost) > 0.005
+                    ? ` · bon : ${m.bonPrice.toFixed(2)} CHF (fiche Odoo non modifiée)`
+                    : ""}
+              </span>
+            )}
           </li>
         ))}
       </ul>

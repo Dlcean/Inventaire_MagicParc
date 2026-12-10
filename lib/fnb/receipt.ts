@@ -108,12 +108,12 @@ export function validateLinesForImport(lines: Line[]): string[] {
 async function productUoms(
   productIds: number[],
   ctx?: ReceiptContext,
-): Promise<Map<number, { uomId: number; uomName?: string; name: string; tracksStock: boolean }>> {
+): Promise<Map<number, { uomId: number; uomName?: string; name: string; tracksStock: boolean; standardPrice?: number }>> {
   const extra = ctx ? [ctx.storableField] : [];
-  const prods = await odoo.searchRead<{ id: number; display_name: string; uom_id: OdooMany2one; is_storable?: boolean; type?: string }>(
+  const prods = await odoo.searchRead<{ id: number; display_name: string; uom_id: OdooMany2one; is_storable?: boolean; type?: string; standard_price?: number }>(
     "product.product",
     [["id", "in", productIds]],
-    ["id", "display_name", "uom_id", ...extra],
+    ["id", "display_name", "uom_id", "standard_price", ...extra],
   );
   return new Map(
     prods.map((p) => [
@@ -122,6 +122,7 @@ async function productUoms(
         uomId: m2oId(p.uom_id)!,
         uomName: m2oName(p.uom_id),
         name: p.display_name,
+        standardPrice: typeof p.standard_price === "number" ? p.standard_price : undefined,
         // Odoo 18+ : case « Suivre l'inventaire » (is_storable) ; ≤ 17 : type « Article stockable ».
         tracksStock: !ctx ? true : ctx.storableField === "is_storable" ? p.is_storable !== false : p.type === "product",
       },
@@ -212,7 +213,17 @@ export async function importSession(
     const uomMsg = uomWarning(l.uom, p.uomName);
     if (uomMsg) warnings.push(`« ${l.rawDescription} » (${l.qty}) — ${uomMsg}`);
     // Description du mouvement = nom officiel Odoo (la désignation du bon reste dans l'historique de l'app).
-    return { productId: l.matchedProductId!, productName: p.name, qty: l.qty, uomId: p.uomId, name: p.name };
+    // Prix : aucun prix n'est envoyé sur la réception ; Odoo valorise avec le prix d'achat de la fiche,
+    // qui sert donc de prix par défaut quand le bon n'en a pas. Le prix du bon est montré pour comparaison.
+    return {
+      productId: l.matchedProductId!,
+      productName: p.name,
+      qty: l.qty,
+      uomId: p.uomId,
+      name: p.name,
+      unitCost: p.standardPrice,
+      bonPrice: l.unitPrice,
+    };
   });
   // Toute marchandise qui passe par un bon est suivie en stock : activation AVANT la création
   // (et la validation) de la réception, pour que les quantités reçues entrent bien dans le stock.

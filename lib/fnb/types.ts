@@ -22,6 +22,8 @@ export type Line = {
   matchedProductName?: string;
   matchedUomId?: number; // uom.uom id du produit Odoo (utilisé pour le stock.move)
   matchedUomName?: string; // nom de l'unité Odoo (comparée à l'unité du bon)
+  /** Prix d'achat de la fiche Odoo : utilisé par défaut quand le bon n'a pas de prix. */
+  matchedStandardPrice?: number;
   matchMethod?: MatchMethod;
   /** Explication courte du rapprochement (ex. « coca 33cl = Coca-Cola Classic 33cl »). */
   matchReason?: string;
@@ -41,6 +43,8 @@ export type ProductCandidate = {
   defaultCode?: string;
   uomId?: number;
   uomName?: string;
+  /** Prix d'achat (coût) de la fiche produit Odoo. */
+  standardPrice?: number;
   score: number; // 0-1
 };
 
@@ -138,7 +142,17 @@ export type ImportReport = {
   locationId: number;
   locationDestId: number;
   partnerId?: number;
-  moves: Array<{ productId: number; productName?: string; qty: number; uomId: number; name: string }>;
+  moves: Array<{
+    productId: number;
+    productName?: string;
+    qty: number;
+    uomId: number;
+    name: string;
+    /** Prix d'achat de la fiche Odoo : c'est lui qu'Odoo utilise (aucun prix n'est envoyé sur la réception). */
+    unitCost?: number;
+    /** Prix lu sur le bon, pour comparaison (la fiche Odoo n'est pas modifiée). */
+    bonPrice?: number;
+  }>;
   warnings: string[];
 };
 

@@ -42,7 +42,7 @@ const db = {
     product(12, "Eau minérale Henniez bleue 50cl"),
     product(13, "Rivella rouge 1.5L"),
     product(14, "Bière blonde pression (fût 20L)"),
-    product(15, "Jus de pomme 20cl", { tracked: false }), // suivi de stock désactivé
+    product(15, "Jus de pomme 20cl", { tracked: false, standard_price: 0.85 }), // suivi de stock désactivé
     product(20, "Frites surgelées 9mm 2.5kg"),
     product(21, "Pain hot-dog 60g", { default_code: "AE-1201" }),
     product(22, "Saucisse de veau", { uom_id: KG }),

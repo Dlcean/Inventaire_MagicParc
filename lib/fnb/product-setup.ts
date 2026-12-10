@@ -90,7 +90,7 @@ export async function createPurchaseProduct(input: NewProductInput): Promise<Pro
   // Vérification : le produit doit être visible en inventaire (suivi activé), sinon on corrige.
   const tracked = await ensureStockTracking([id], { dryRun: false });
   const [p] = await odoo.searchRead<{
-    id: number; name: string; display_name: string; barcode: string | false; default_code: string | false; uom_id: OdooMany2one;
+    id: number; name: string; display_name: string; barcode: string | false; default_code: string | false; uom_id: OdooMany2one; standard_price?: number;
   }>("product.product", [["id", "=", id]], READ_FIELDS);
   if (!p) throw new OdooError(`Produit ${id} créé mais illisible dans Odoo.`, false);
   return {
@@ -100,6 +100,7 @@ export async function createPurchaseProduct(input: NewProductInput): Promise<Pro
     defaultCode: p.default_code || undefined,
     uomId: m2oId(p.uom_id),
     uomName: m2oName(p.uom_id),
+    standardPrice: p.standard_price,
     score: 1,
     tracksStock: tracked.failed.length === 0,
     defaults,

@@ -15,6 +15,7 @@ export const LineSchema = z.object({
   matchedProductName: z.string().optional(),
   matchedUomId: z.number().int().positive().optional(),
   matchedUomName: z.string().optional(),
+  matchedStandardPrice: z.number().optional(),
   matchMethod: z.enum(["barcode", "sku", "memory", "fuzzy", "catalog", "manual", "created"]).optional(),
   matchReason: z.string().max(300).optional(),
   confidence: z.number().min(0).max(1),
@@ -28,6 +29,7 @@ export const LineSchema = z.object({
         defaultCode: z.string().optional(),
         uomId: z.number().optional(),
         uomName: z.string().optional(),
+        standardPrice: z.number().optional(),
         score: z.number(),
       }),
     )

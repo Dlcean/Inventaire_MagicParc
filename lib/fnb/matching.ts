@@ -48,6 +48,7 @@ function toCandidate(p: OdooProduct, score: number): ProductCandidate {
     defaultCode: p.default_code || undefined,
     uomId: m2oId(p.uom_id),
     uomName: m2oName(p.uom_id),
+    standardPrice: typeof p.standard_price === "number" ? p.standard_price : undefined,
     score,
   };
 }
@@ -60,6 +61,7 @@ function applyMatch(line: Line, c: ProductCandidate, method: Line["matchMethod"]
     matchedProductName: c.name,
     matchedUomId: c.uomId,
     matchedUomName: c.uomName,
+    matchedStandardPrice: c.standardPrice,
     matchMethod: method,
     confidence,
     status: confidence >= CONFIDENCE.MEDIUM ? "matched" : "pending",
@@ -230,6 +232,7 @@ export async function matchLines(lines: Line[], opts: { supplierPartnerId?: numb
         matchedProductName: undefined,
         matchedUomId: undefined,
         matchedUomName: undefined,
+        matchedStandardPrice: undefined,
         matchMethod: undefined,
         matchReason: cat?.reason,
         candidates: cat && cat.score > 0 ? [cat, ...cands.filter((x) => x.id !== cat.id)].slice(0, 6) : cands,

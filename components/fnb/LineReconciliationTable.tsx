@@ -52,6 +52,7 @@ export function LineReconciliationTable({
       matchedProductName: p.name,
       matchedUomId: p.uomId,
       matchedUomName: p.uomName,
+      matchedStandardPrice: p.standardPrice,
       matchMethod: created ? "created" : "manual",
       matchReason: undefined,
       confidence: 1,
@@ -118,7 +119,13 @@ export function LineReconciliationTable({
                   <div className="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
                     {line.sku && <span>Réf. {line.sku}</span>}
                     {line.barcode && <span>EAN {line.barcode}</span>}
-                    {line.unitPrice !== undefined && <span>PU {line.unitPrice.toFixed(2)}</span>}
+                    {line.unitPrice !== undefined ? (
+                      <span>PU {line.unitPrice.toFixed(2)} (bon)</span>
+                    ) : line.matchedStandardPrice !== undefined ? (
+                      <span title="Pas de prix sur le bon : Odoo garde le prix d'achat de la fiche produit">
+                        PU {line.matchedStandardPrice.toFixed(2)} (fiche Odoo)
+                      </span>
+                    ) : null}
                   </div>
                 </TableCell>
                 <TableCell className="text-right">

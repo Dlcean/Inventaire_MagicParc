@@ -104,6 +104,7 @@ function carryOverMatches(previous: Line[], next: Line[]): Line[] {
       matchedProductName: prev.matchedProductName,
       matchedUomId: prev.matchedUomId,
       matchedUomName: prev.matchedUomName,
+      matchedStandardPrice: prev.matchedStandardPrice,
       matchMethod: prev.matchMethod,
       confidence: prev.confidence,
       status: prev.status,
