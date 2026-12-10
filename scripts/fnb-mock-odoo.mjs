@@ -21,9 +21,16 @@ const EXPECTED_DB = process.env.MOCK_ODOO_DB;
 
 const UNITS = [1, "Units"];
 const KG = [2, "kg"];
+// Options pour se rapprocher d'une base réelle :
+//   MOCK_ODOO_NO_PURCHASE=1          module Achats absent (pas de product.supplierinfo ni de supplier_rank)
+//   MOCK_ODOO_MOVE_UOM=product_uom_id nom du champ unité sur stock.move
+const NO_PURCHASE = process.env.MOCK_ODOO_NO_PURCHASE === "1";
+const MOVE_UOM = process.env.MOCK_ODOO_MOVE_UOM ?? "product_uom";
+const tracking = (tracked) => (MAJOR >= 18 ? { is_storable: tracked, type: "consu" } : { type: tracked ? "product" : "consu" });
 const product = (id, name, extra = {}) => ({
   id, name, display_name: extra.default_code ? `[${extra.default_code}] ${name}` : name,
-  barcode: false, default_code: false, uom_id: UNITS, standard_price: 0, product_tmpl_id: [id, name], active: true, ...extra,
+  barcode: false, default_code: false, uom_id: UNITS, standard_price: 0, product_tmpl_id: [id, name], active: true,
+  ...tracking(extra.tracked ?? true), ...extra,
 });
 
 const db = {
@@ -33,7 +40,7 @@ const db = {
     product(12, "Eau minérale Henniez bleue 50cl"),
     product(13, "Rivella rouge 1.5L"),
     product(14, "Bière blonde pression (fût 20L)"),
-    product(15, "Jus de pomme 20cl"),
+    product(15, "Jus de pomme 20cl", { tracked: false }), // suivi de stock désactivé
     product(20, "Frites surgelées 9mm 2.5kg"),
     product(21, "Pain hot-dog 60g", { default_code: "AE-1201" }),
     product(22, "Saucisse de veau", { uom_id: KG }),
@@ -59,12 +66,23 @@ const db = {
   "uom.uom": [{ id: 1, name: "Units" }, { id: 2, name: "kg" }, { id: 3, name: "L" }],
 };
 
-// Champs exposés par fields_get selon la version (l'application s'y adapte).
+// Champs exposés par fields_get selon la version (l'application s'y adapte). Tout champ absent
+// de cette liste est refusé en lecture comme en écriture, comme le fait Odoo (« Invalid field »).
+const f = (...names) => Object.fromEntries(names.filter(Boolean).map((n) => [n, {}]));
 const FIELDS = {
-  "stock.move": MAJOR >= 17 ? { name: {}, quantity: {}, picked: {}, product_uom_qty: {} } : { name: {}, quantity_done: {}, product_uom_qty: {} },
-  "stock.picking": { move_ids: {} },
-  "product.product": MAJOR >= 18 ? { is_storable: {}, uom_po_id: {} } : { uom_po_id: {} },
+  "stock.move": f("id", "name", "state", "picking_id", "product_id", "product_uom_qty", MOVE_UOM, "location_id", "location_dest_id",
+    ...(MAJOR >= 17 ? ["quantity", "picked"] : ["quantity_done"])),
+  "stock.picking": f("id", "name", "state", "origin", "partner_id", "picking_type_id", "location_id", "location_dest_id", "scheduled_date", "move_ids"),
+  "product.product": f("id", "name", "display_name", "barcode", "default_code", "uom_id", "standard_price", "product_tmpl_id", "active", "type",
+    MAJOR >= 18 && "is_storable", MAJOR < 19 && "uom_po_id"),
+  "res.partner": f("id", "name", "display_name", "is_company", !NO_PURCHASE && "supplier_rank"),
 };
+
+function checkFields(model, names) {
+  const known = FIELDS[model];
+  if (!known) return;
+  for (const n of names) if (!(n in known)) throw new Error(`Invalid field '${n}' on model '${model}'`);
+}
 
 const calls = [];
 let seq = 1000;
@@ -72,7 +90,7 @@ let seq = 1000;
 function nameOf(model, id) {
   return db[model]?.find((r) => r.id === id)?.name ?? `#${id}`;
 }
-const M2O = { product_id: "product.product", uom_id: "uom.uom", uom_po_id: "uom.uom", product_uom: "uom.uom", location_id: "stock.location", location_dest_id: "stock.location", partner_id: "res.partner", picking_type_id: "stock.picking.type" };
+const M2O = { [MOVE_UOM]: "uom.uom", product_id: "product.product", uom_id: "uom.uom", uom_po_id: "uom.uom", product_uom: "uom.uom", location_id: "stock.location", location_dest_id: "stock.location", partner_id: "res.partner", picking_type_id: "stock.picking.type" };
 /** Les many2one sont lus sous la forme [id, nom], comme dans Odoo. */
 function normalize(vals) {
   const out = { ...vals };
@@ -110,12 +128,14 @@ function match(rec, domain) {
 function addMoves(pickingId, commands = []) {
   for (const [cmd, , vals] of commands) {
     if (cmd !== 0) continue;
+    checkFields("stock.move", Object.keys(vals));
     db["stock.move"].push({ id: ++seq, state: "draft", ...normalize(vals), picking_id: [pickingId, nameOf("stock.picking", pickingId)] });
   }
 }
 
 function execute(model, method, args, kw) {
   calls.push(`${model}.${method}`);
+  if (NO_PURCHASE && model === "product.supplierinfo") throw new Error(`Object ${model} doesn't exist`);
   const rows = (db[model] ??= []);
   switch (method) {
     case "fields_get": return FIELDS[model] ?? {};
@@ -128,12 +148,15 @@ function execute(model, method, args, kw) {
       return true;
     case "search_count": return rows.filter((r) => match(r, args[0])).length;
     case "search_read": {
+      checkFields(model, kw.fields ?? []);
+      if (kw.order) checkFields(model, [String(kw.order).split(" ")[0]]);
       let r = rows.filter((x) => match(x, args[0]));
       if (kw.limit) r = r.slice(0, kw.limit);
       return r;
     }
     case "create": {
       const vals = Array.isArray(args[0]) ? args[0][0] : args[0];
+      checkFields(model, Object.keys(vals).filter((k) => k !== "move_ids"));
       const id = ++seq;
       if (model === "stock.picking") {
         const { move_ids, ...rest } = vals;
@@ -153,6 +176,7 @@ function execute(model, method, args, kw) {
         const rec = rows.find((x) => x.id === id);
         if (!rec) throw new Error(`${model} ${id} introuvable`);
         const { move_ids, ...rest } = args[1];
+        checkFields(model, Object.keys(rest));
         Object.assign(rec, normalize(rest));
         if (move_ids) addMoves(id, move_ids);
       }

@@ -27,6 +27,10 @@ type ReceiptContext = {
   locationDestId: number; // stock
   movesField: "move_ids" | "move_lines";
   qtyMode: "quantity_picked" | "quantity_done";
+  /** Champ unité du mouvement : `product_uom` (≤ 18) ou `product_uom_id` (renommage possible en 19+). */
+  uomField: "product_uom" | "product_uom_id";
+  /** Champ « suivi du stock » du produit : is_storable (18+) ou type = product (≤ 17). */
+  storableField: "is_storable" | "type";
   moveHasName: boolean;
 };
 
@@ -77,6 +81,8 @@ export async function resolveReceiptContext(): Promise<ReceiptContext> {
     movesField: "move_ids" in pickingFields ? "move_ids" : "move_lines",
     qtyMode: "picked" in moveFields ? "quantity_picked" : "quantity_done",
     moveHasName: "name" in moveFields,
+    uomField: "product_uom" in moveFields || !("product_uom_id" in moveFields) ? "product_uom" : "product_uom_id",
+    storableField: (await odoo.hasField("product.product", "is_storable")) ? "is_storable" : "type",
   };
   return ctxCache;
 }
@@ -98,20 +104,40 @@ export function validateLinesForImport(lines: Line[]): string[] {
   return errors;
 }
 
-async function productUoms(productIds: number[]): Promise<Map<number, { uomId: number; uomName?: string; name: string }>> {
-  const prods = await odoo.searchRead<{ id: number; display_name: string; uom_id: OdooMany2one }>(
+async function productUoms(
+  productIds: number[],
+  ctx?: ReceiptContext,
+): Promise<Map<number, { uomId: number; uomName?: string; name: string; tracksStock: boolean }>> {
+  const extra = ctx ? [ctx.storableField] : [];
+  const prods = await odoo.searchRead<{ id: number; display_name: string; uom_id: OdooMany2one; is_storable?: boolean; type?: string }>(
     "product.product",
     [["id", "in", productIds]],
-    ["id", "display_name", "uom_id"],
+    ["id", "display_name", "uom_id", ...extra],
   );
-  return new Map(prods.map((p) => [p.id, { uomId: m2oId(p.uom_id)!, uomName: m2oName(p.uom_id), name: p.display_name }]));
+  return new Map(
+    prods.map((p) => [
+      p.id,
+      {
+        uomId: m2oId(p.uom_id)!,
+        uomName: m2oName(p.uom_id),
+        name: p.display_name,
+        // Odoo 18+ : case « Suivre l'inventaire » (is_storable) ; ≤ 17 : type « Article stockable ».
+        tracksStock: !ctx ? true : ctx.storableField === "is_storable" ? p.is_storable !== false : p.type === "product",
+      },
+    ]),
+  );
+}
+
+/** Avertissement : un produit sans suivi de stock est reçu sans que la quantité en stock change. */
+function stockTrackingWarning(name: string): string {
+  return `« ${name} » : le suivi de stock n'est pas activé sur ce produit dans Odoo (case « Suivre l'inventaire ») — la réception sera enregistrée mais la quantité en stock ne changera pas.`;
 }
 
 function moveValues(ctx: ReceiptContext, m: { productId: number; qty: number; uomId: number; name: string }) {
   const v: Record<string, unknown> = {
     product_id: m.productId,
     product_uom_qty: m.qty,
-    product_uom: m.uomId,
+    [ctx.uomField]: m.uomId,
     location_id: ctx.locationId,
     location_dest_id: ctx.locationDestId,
   };
@@ -180,10 +206,15 @@ export async function importSession(
     return l.qty > 0;
   });
 
-  const uoms = await productUoms([...new Set(lines.map((l) => l.matchedProductId!))]);
+  const uoms = await productUoms([...new Set(lines.map((l) => l.matchedProductId!))], ctx);
+  const notTracked = new Set<number>();
   const moves = lines.map((l) => {
     const p = uoms.get(l.matchedProductId!);
     if (!p) throw new ImportError(`Produit Odoo ${l.matchedProductId} introuvable ou archivé.`);
+    if (!p.tracksStock && !notTracked.has(l.matchedProductId!)) {
+      notTracked.add(l.matchedProductId!);
+      warnings.push(stockTrackingWarning(p.name));
+    }
     // Décision MVP : pas de conversion d'unité, avertissement seulement.
     const uomMsg = uomWarning(l.uom, p.uomName);
     if (uomMsg) warnings.push(`« ${l.rawDescription} » (${l.qty}) — ${uomMsg}`);

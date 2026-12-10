@@ -116,7 +116,8 @@ export async function matchLines(lines: Line[], opts: { supplierPartnerId?: numb
 
     // --- 2b. référence fournisseur (product.supplierinfo.product_code) ---
     const missing = skus.filter((s) => !byCode.has(s));
-    if (missing.length) {
+    // Références fournisseur : table fournie par le module Achats. Sans lui, étape simplement sautée.
+    if (missing.length && (await supplierInfoAvailable())) {
       const domain: OdooDomain = [["product_code", "in", missing]];
       if (opts.supplierPartnerId) domain.push(["partner_id", "=", opts.supplierPartnerId]);
       const infos = await odoo.searchRead<{ product_code: string; product_id: OdooMany2one; product_tmpl_id: OdooMany2one }>(
@@ -215,14 +216,30 @@ export async function matchLines(lines: Line[], opts: { supplierPartnerId?: numb
   return lines.map((l) => result.get(l.id)!);
 }
 
+let supplierInfoCache: boolean | undefined;
+/** Le modèle product.supplierinfo (module Achats) est-il disponible et lisible par le bot ? */
+async function supplierInfoAvailable(): Promise<boolean> {
+  if (supplierInfoCache !== undefined) return supplierInfoCache;
+  try {
+    await odoo.fields("product.supplierinfo");
+    supplierInfoCache = true;
+  } catch (err) {
+    console.warn("[matching] product.supplierinfo indisponible (module Achats ?) :", err instanceof Error ? err.message : err);
+    supplierInfoCache = false;
+  }
+  return supplierInfoCache;
+}
+
 /** Recherche du fournisseur (res.partner) par nom. */
 export async function findSupplier(name?: string): Promise<{ id: number; name: string } | undefined> {
   if (!name) return undefined;
-  const partners = await odoo.searchRead<{ id: number; name: string; supplier_rank?: number }>(
+  // supplier_rank n'existe qu'avec les modules Achats / Facturation : tri seulement s'il est présent.
+  const hasRank = await odoo.hasField("res.partner", "supplier_rank");
+  const partners = await odoo.searchRead<{ id: number; name: string }>(
     "res.partner",
     [["name", "ilike", name], ["is_company", "=", true]],
-    ["id", "name", "supplier_rank"],
-    { limit: 5, order: "supplier_rank desc" },
+    ["id", "name"],
+    { limit: 5, ...(hasRank ? { order: "supplier_rank desc" } : {}) },
   );
   return partners[0] ? { id: partners[0].id, name: partners[0].name } : undefined;
 }

@@ -101,10 +101,12 @@ Les bons sont stockés dans la même base Neon que le reste (table `fnb_sessions
 2. Se connecter avec ce compte → *Préférences → Sécurité du compte → Nouvelle clé API* → copier la clé dans `ODOO_API_KEY` (noter la date d'expiration).
 3. Vérifier : `npm run fnb:odoo-check` (avec un `.env.local` rempli) affiche la version, les droits du bot et les types de réception ; dans l'app, le bandeau en haut de la liste des bons fait le même test.
 4. Pour un bon rapprochement : codes-barres / références internes renseignés sur les produits, références fournisseur dans l'onglet *Achats*.
+5. **Suivi du stock** : sur chaque produit F&B, la case **« Suivre l'inventaire »** (Odoo 18+) doit être cochée. Sinon la réception est bien enregistrée mais la quantité en stock ne bouge pas — l'app l'affiche en avertissement lors de la simulation.
+6. Le module Achats est facultatif : sans lui, l'étape « référence fournisseur » du rapprochement est simplement sautée.
 
 ### Tester sans Odoo ni vrais bons
 ```bash
-npm run fnb:mock-odoo        # faux Odoo 18 sur http://localhost:8069 (ODOO_VERSION=16 pour tester la v16)
+npm run fnb:mock-odoo        # faux Odoo sur http://localhost:8069 (MOCK_ODOO_VERSION=saas~19.2+e, 16.0… ; MOCK_ODOO_DB, MOCK_ODOO_NO_PURCHASE=1, MOCK_ODOO_MOVE_UOM=product_uom_id)
 npm run fnb:samples          # régénère les bons d'exemple fictifs dans samples/fnb/
 npm test                     # tests du calcul des écarts entre versions
 ```
