@@ -64,7 +64,9 @@ try {
 
   const rights = {};
   for (const [model, op] of [["stock.picking", "create"], ["stock.quant", "write"], ["product.product", "create"]]) {
-    rights[`${model}.${op}`] = await exec(model, "check_access_rights", [op], { raise_exception: false });
+    // Odoo 18+ : has_access ; ≤ 17 : check_access_rights (supprimé en Odoo 19).
+    try { rights[`${model}.${op}`] = await exec(model, "has_access", [op]); }
+    catch { rights[`${model}.${op}`] = await exec(model, "check_access_rights", [op], { raise_exception: false }); }
   }
   console.log("\nDroits du bot :", rights);
   if (process.env.RECEIPTS_PICKING_TYPE_ID && !types.some((t) => t.id === Number(process.env.RECEIPTS_PICKING_TYPE_ID))) {

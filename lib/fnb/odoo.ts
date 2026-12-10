@@ -306,6 +306,26 @@ class OdooClient {
    * Vérifie : accès à l'API externe (plan Custom requis sur Odoo Online), version 16 à 19,
    * authentification du bot, type d'opération « Réceptions » et droits nécessaires.
    */
+  /**
+   * Droit d'accès du bot sur un modèle. Odoo 18+ fournit `has_access` ; `check_access_rights`
+   * (≤ 17) a été supprimé en Odoo 19. Renvoie undefined si aucune des deux n'est appelable :
+   * la vérification est alors simplement ignorée (non bloquante).
+   */
+  private async hasAccess(model: string, op: "create" | "write" | "read" | "unlink"): Promise<boolean | undefined> {
+    const attempts: Array<[string, unknown[], Record<string, unknown>]> = [
+      ["has_access", [op], {}],
+      ["check_access_rights", [op], { raise_exception: false }],
+    ];
+    for (const [method, args, kwargs] of attempts) {
+      try {
+        return Boolean(await this.execute(model, method, args, kwargs));
+      } catch (err) {
+        log("warn", `${model}.${method} indisponible`, { error: err instanceof Error ? err.message : String(err) });
+      }
+    }
+    return undefined;
+  }
+
   async healthCheck(): Promise<{
     ok: boolean;
     mode: string;
@@ -345,7 +365,8 @@ class OdooClient {
       const rights: Record<string, boolean> = {};
       if (mode === "jsonrpc") {
         for (const [model, op] of [["stock.picking", "create"], ["stock.quant", "write"], ["product.product", "create"]] as const) {
-          rights[`${model}.${op}`] = await this.execute<boolean>(model, "check_access_rights", [op], { raise_exception: false });
+          const allowed = await this.hasAccess(model, op);
+          if (allowed !== undefined) rights[`${model}.${op}`] = allowed;
         }
         for (const [k, allowed] of Object.entries(rights)) if (!allowed) warnings.push(`Droit manquant pour le bot : ${k} (rôle Inventaire : Administrateur requis).`);
       }
@@ -393,7 +414,10 @@ export function explainOdooError(message: string, serverReachable: boolean): str
     return "Authentification refusée. Vérifier ODOO_DB, ODOO_USERNAME (identifiant du bot) et ODOO_API_KEY (générée depuis le compte du bot). " +
       "Si tout est correct, vérifier que l'abonnement est bien le plan Custom (requis pour l'API externe sur Odoo Online).";
   }
-  if (m.includes("database") || m.includes("base de données") || m.includes("does not exist")) {
+  if (m.includes("method") && m.includes("does not exist")) {
+    return "Méthode Odoo absente de cette version d'Odoo : signaler ce message pour adaptation de l'application.";
+  }
+  if (m.includes("database") || m.includes("base de données")) {
     return "Base de données introuvable : vérifier ODOO_DB.";
   }
   return "Voir le message d'erreur Odoo ci-dessus.";

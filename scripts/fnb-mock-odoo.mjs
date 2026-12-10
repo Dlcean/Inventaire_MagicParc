@@ -119,7 +119,13 @@ function execute(model, method, args, kw) {
   const rows = (db[model] ??= []);
   switch (method) {
     case "fields_get": return FIELDS[model] ?? {};
-    case "check_access_rights": return true;
+    // Comme le vrai Odoo : has_access dès la 18, check_access_rights jusqu'à la 18 (supprimé en 19).
+    case "has_access":
+      if (MAJOR < 18) throw new Error(`The method '${model}.has_access' does not exist`);
+      return true;
+    case "check_access_rights":
+      if (MAJOR >= 19) throw new Error(`The method '${model}.check_access_rights' does not exist`);
+      return true;
     case "search_count": return rows.filter((r) => match(r, args[0])).length;
     case "search_read": {
       let r = rows.filter((x) => match(x, args[0]));
