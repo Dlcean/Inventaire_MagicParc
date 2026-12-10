@@ -75,7 +75,9 @@ Module `/stocks-fnb` pour la direction F&B : on dépose un **bon de livraison fo
 
 Fonctionnement :
 - **Nouveau bon** (`/stocks-fnb/nouveau`) : PDF, photo (réduite automatiquement dans le navigateur) ou Excel, **4,4 Mo max** (limite Vercel de 4,5 Mo par requête) — au-delà, message clair invitant à compresser ou découper le fichier. Un Excel contenant plusieurs livraisons crée un bon par livraison.
-- **Rapprochement** : code-barres → référence interne → référence fournisseur → nom (Claude départage les 5 meilleurs candidats). Couleurs : vert ≥ 85 %, jaune ≥ 60 %, rouge sinon. Produit introuvable : création dans Odoo depuis l'écran.
+- **Rapprochement** : code-barres → référence interne → référence fournisseur → **mémoire** (désignation déjà validée sur un bon précédent, même fournisseur d'abord) → nom (Claude départage les 5 meilleurs candidats) → **reconnaissance IA sur tout le catalogue Odoo** pour les désignations éloignées (« coca 33cl » → « Coca-Cola Classic »), avec refus des pièges de format (bouteille 1L ≠ cocktail ou dose servie). Le nom importé dans Odoo est toujours le nom officiel Odoo. Couleurs : vert ≥ 85 %, jaune ≥ 60 %, rouge sinon. Produit introuvable : création dans Odoo depuis l'écran.
+- **Mémoire** : chaque choix manuel et chaque import validé enregistre « désignation fournisseur → produit Odoo » (table `fnb_product_aliases`), reconnu d'office aux bons suivants.
+- **Stock en direct** (onglet *Stock*) : quantités lues dans Odoo (lecture seule), actualisées toutes les 30 s, alerte sous 30 unités (seuil modifiable à l'écran, ou `FNB_STOCK_ALERT_THRESHOLD`), compteur rouge sur l'onglet et notification navigateur optionnelle. Seuls les produits avec « Suivre l'inventaire » ont une quantité ; les produits reçus sans suivi sont signalés.
 - **Import** : simulation (dry-run) par défaut, puis création de la réception en brouillon/confirmée ; la **validation** dans Odoo demande une double confirmation. Origine `AI-BL-<n° du bon>`.
 - Historique, statuts, vue avant/après des versions, bouton « Marquer comme modifié ».
 
@@ -101,7 +103,7 @@ Les bons sont stockés dans la même base Neon que le reste (table `fnb_sessions
 2. Se connecter avec ce compte → *Préférences → Sécurité du compte → Nouvelle clé API* → copier la clé dans `ODOO_API_KEY` (noter la date d'expiration).
 3. Vérifier : `npm run fnb:odoo-check` (avec un `.env.local` rempli) affiche la version, les droits du bot et les types de réception ; dans l'app, le bandeau en haut de la liste des bons fait le même test.
 4. Pour un bon rapprochement : codes-barres / références internes renseignés sur les produits, références fournisseur dans l'onglet *Achats*.
-5. **Suivi du stock** : sur chaque produit F&B, la case **« Suivre l'inventaire »** (Odoo 18+) doit être cochée. Sinon la réception est bien enregistrée mais la quantité en stock ne bouge pas — l'app l'affiche en avertissement lors de la simulation.
+5. **Suivi du stock** : l'import fonctionne même sans la case **« Suivre l'inventaire »** (la réception est enregistrée), mais seuls les produits où elle est cochée ont une quantité en stock et apparaissent dans les alertes. La cocher **avant** d'importer les bons : les réceptions passées sans suivi ne sont pas comptées. Saisir ensuite le stock de départ (inventaire physique) dans Odoo.
 6. Le module Achats est facultatif : sans lui, l'étape « référence fournisseur » du rapprochement est simplement sautée.
 
 ### Tester sans Odoo ni vrais bons
