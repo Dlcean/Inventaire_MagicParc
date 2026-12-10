@@ -14,7 +14,10 @@ import http from "node:http";
 
 const PORT = Number(process.env.MOCK_ODOO_PORT ?? 8069);
 const VERSION = process.env.MOCK_ODOO_VERSION ?? "18.0";
-const MAJOR = Number.parseInt(VERSION, 10);
+// Accepte aussi les versions SaaS d'Odoo Online (« saas~19.2+e »).
+const MAJOR = Number.parseInt(VERSION.replace(/^saas~/, ""), 10);
+// Simule le contrôle du nom de base d'Odoo : MOCK_ODOO_DB=magicparc refuse tout autre nom.
+const EXPECTED_DB = process.env.MOCK_ODOO_DB;
 
 const UNITS = [1, "Units"];
 const KG = [2, "kg"];
@@ -185,9 +188,13 @@ http
         const payload = JSON.parse(body || "{}");
         id = payload.id;
         const { service, method, args } = payload.params ?? {};
+        const dbName = service === "common" && method === "authenticate" ? args?.[0] : service === "object" ? args?.[0] : undefined;
+        if (EXPECTED_DB && dbName !== undefined && dbName !== EXPECTED_DB) {
+          throw new Error(`connection to server failed: FATAL: database "${dbName}" does not exist`);
+        }
         let result;
         if (service === "common") {
-          result = method === "version" ? { server_version: VERSION, server_version_info: [MAJOR, 0, 0, "final", 0, ""] } : 2;
+          result = method === "version" ? { server_version: VERSION, server_version_info: [VERSION.startsWith("saas~") ? `saas~${MAJOR}` : MAJOR, 2, 0, "final", 0, "e"] } : 2;
         } else if (service === "object" && method === "execute_kw") {
           const [, , , model, m, a = [], kw = {}] = args;
           result = execute(model, m, a, kw);

@@ -79,7 +79,7 @@ Fonctionnement :
 - **Import** : simulation (dry-run) par défaut, puis création de la réception en brouillon/confirmée ; la **validation** dans Odoo demande une double confirmation. Origine `AI-BL-<n° du bon>`.
 - Historique, statuts, vue avant/après des versions, bouton « Marquer comme modifié ».
 
-Décisions MVP : Odoo **16 à 18** (JSON-RPC, plan **Custom** requis pour l'API) · quantités dans l'**unité Odoo du produit**, avec avertissement si l'unité du bon diffère (conversion par conditionnement en V2) · **pas de prix** sur les mouvements · réceptions **libres** (sans bon de commande) · un seul entrepôt, type « Réceptions » détecté automatiquement · utilisateur Odoo technique *Inventaire : Administrateur* + *Achats : Utilisateur*.
+Décisions MVP : Odoo **16 à 19** (Magic Parc : Odoo Online 19 ; l'API JSON-RPC y est dépréciée mais fonctionne — le mode JSON-2, `ODOO_API_MODE=json2`, est à finaliser avant sa suppression par Odoo) (JSON-RPC, plan **Custom** requis pour l'API) · quantités dans l'**unité Odoo du produit**, avec avertissement si l'unité du bon diffère (conversion par conditionnement en V2) · **pas de prix** sur les mouvements · réceptions **libres** (sans bon de commande) · un seul entrepôt, type « Réceptions » détecté automatiquement · utilisateur Odoo technique *Inventaire : Administrateur* + *Achats : Utilisateur*.
 
 ### Configuration (Vercel → Settings → Environment Variables, Production + Preview)
 | Variable | Rôle |

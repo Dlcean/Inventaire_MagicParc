@@ -15,7 +15,7 @@ type Health = {
   hint?: string;
 };
 
-/** Bandeau d'état de la connexion Odoo (plan Custom, version 16–18, type « Réceptions », droits). */
+/** Bandeau d'état de la connexion Odoo (plan Custom, version 16–19, type « Réceptions », droits). */
 export function OdooStatus() {
   const [h, setH] = useState<Health | null>(null);
   const [err, setErr] = useState<string | null>(null);

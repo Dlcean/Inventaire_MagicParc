@@ -53,11 +53,28 @@ export function normalizeOdooUrl(raw: string | undefined): string | undefined {
   }
 }
 
+/**
+ * Nom de la base Odoo. Erreur fréquente : coller l'adresse (« https://magicparc.odoo.com/odoo »)
+ * au lieu du nom ; sur Odoo Online le nom est alors le sous-domaine (« magicparc »).
+ */
+export function normalizeOdooDb(raw: string | undefined): string | undefined {
+  const v = raw?.trim();
+  if (!v) return undefined;
+  if (!/[/:]|\.odoo\.com/i.test(v)) return v;
+  try {
+    const host = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`).hostname;
+    const m = host.match(/^([^.]+)\.odoo\.com$/i);
+    return m ? m[1] : v;
+  } catch {
+    return v;
+  }
+}
+
 function readConfig(): OdooConfig {
   // Adresse de base uniquement : on retire /odoo, /web, /jsonrpc… souvent copiés depuis le navigateur
   // (ex. « https://magicparc.odoo.com/odoo » → « https://magicparc.odoo.com »).
   const url = normalizeOdooUrl(process.env.ODOO_URL);
-  const db = process.env.ODOO_DB;
+  const db = normalizeOdooDb(process.env.ODOO_DB);
   const username = process.env.ODOO_USERNAME;
   const apiKey = process.env.ODOO_API_KEY;
   const missing = Object.entries({ ODOO_URL: url, ODOO_DB: db, ODOO_USERNAME: username, ODOO_API_KEY: apiKey })
@@ -286,7 +303,7 @@ class OdooClient {
 
   /**
    * Test de connexion complet (utilisé par /api/odoo/health).
-   * Vérifie : accès à l'API externe (plan Custom requis sur Odoo Online), version 16 à 18,
+   * Vérifie : accès à l'API externe (plan Custom requis sur Odoo Online), version 16 à 19,
    * authentification du bot, type d'opération « Réceptions » et droits nécessaires.
    */
   async healthCheck(): Promise<{
@@ -350,7 +367,8 @@ class OdooClient {
 }
 
 /** Plage de versions ciblée par le MVP (JSON-RPC classique). */
-export const SUPPORTED_ODOO = { min: 16, max: 18 } as const;
+// Odoo 19 (dont les versions SaaS « saas~19.x » d'Odoo Online) : JSON-RPC encore disponible mais déprécié.
+export const SUPPORTED_ODOO = { min: 16, max: 19 } as const;
 
 /**
  * Traduit une erreur de connexion en piste de résolution.

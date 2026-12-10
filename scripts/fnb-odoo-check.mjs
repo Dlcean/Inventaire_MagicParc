@@ -6,7 +6,9 @@
  * Affiche : version du serveur, uid du bot, types d'opération « Réceptions »
  * (→ valeur à mettre dans RECEIPTS_PICKING_TYPE_ID) et emplacements fournisseur.
  */
-const { ODOO_URL, ODOO_DB, ODOO_USERNAME, ODOO_API_KEY } = process.env;
+const { ODOO_URL, ODOO_USERNAME, ODOO_API_KEY } = process.env;
+// Nom de base : si une adresse a été collée, on garde le sous-domaine Odoo Online.
+const ODOO_DB = (process.env.ODOO_DB ?? "").trim().match(/^(?:https?:\/\/)?([^./:]+)\.odoo\.com/i)?.[1] ?? process.env.ODOO_DB;
 for (const [k, v] of Object.entries({ ODOO_URL, ODOO_DB, ODOO_USERNAME, ODOO_API_KEY })) {
   if (!v) {
     console.error(`✗ Variable manquante : ${k}`);
@@ -14,7 +16,7 @@ for (const [k, v] of Object.entries({ ODOO_URL, ODOO_DB, ODOO_USERNAME, ODOO_API
   }
 }
 const url = new URL(/^https?:\/\//i.test(ODOO_URL.trim()) ? ODOO_URL.trim() : `https://${ODOO_URL.trim()}`).origin; // retire /odoo, /web…
-const SUPPORTED = { min: 16, max: 18 }; // MVP : Odoo 16 à 18 en JSON-RPC classique
+const SUPPORTED = { min: 16, max: 19 }; // Odoo 16 à 19 en JSON-RPC classique
 const PLAN_HINT =
   "Si les identifiants sont corrects, vérifier l'abonnement : sur Odoo Online, l'API externe n'est disponible qu'avec le plan Custom.";
 let reachable = false;
