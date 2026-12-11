@@ -131,6 +131,7 @@ export async function createSessionFromExtraction(params: {
   const lines: Line[] = extraction.lines.map((l) => ({
     id: newId(),
     rawDescription: l.description,
+    descriptionFr: l.descriptionFr,
     qty: l.qty,
     uom: l.uom,
     unitPrice: l.unitPrice,

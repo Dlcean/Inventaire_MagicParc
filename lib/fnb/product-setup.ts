@@ -52,6 +52,9 @@ export type NewProductDefaults = {
   listPrice: 0;
   availableInPos: false | null; // null = module Point de vente absent
   selfOrder: false | null; // null = module Commande autonome absent
+  /** Produit d'achat uniquement : case Achat cochée, case Vente décochée (jamais destiné à la revente par défaut). */
+  purchaseOk: true | null; // null = champ absent
+  saleOk: false | null;
 };
 
 /**
@@ -73,7 +76,8 @@ export async function selfOrderFields(model = "product.product"): Promise<string
 async function forceNotSelfOrder(productId: number): Promise<string | null> {
   const variantFields = await selfOrderFields("product.product");
   const pos = (await odoo.hasField("product.product", "available_in_pos")) ? ["available_in_pos"] : [];
-  const toFalse = [...pos, ...variantFields];
+  const sale = (await odoo.hasField("product.product", "sale_ok")) ? ["sale_ok"] : [];
+  const toFalse = [...sale, ...pos, ...variantFields];
   if (!toFalse.length) return null;
   const vals = Object.fromEntries(toFalse.map((f) => [f, false]));
   await odoo.write("product.product", [productId], vals);
@@ -93,11 +97,20 @@ async function forceNotSelfOrder(productId: number): Promise<string | null> {
 }
 
 export async function newProductDefaults(): Promise<NewProductDefaults> {
-  const [pos, self] = await Promise.all([
+  const [pos, self, purchase, sale] = await Promise.all([
     odoo.hasField("product.product", "available_in_pos"),
     selfOrderFields(),
+    odoo.hasField("product.product", "purchase_ok"),
+    odoo.hasField("product.product", "sale_ok"),
   ]);
-  return { tracksStock: true, listPrice: 0, availableInPos: pos ? false : null, selfOrder: self.length ? false : null };
+  return {
+    tracksStock: true,
+    listPrice: 0,
+    availableInPos: pos ? false : null,
+    selfOrder: self.length ? false : null,
+    purchaseOk: purchase ? true : null,
+    saleOk: sale ? false : null,
+  };
 }
 
 const READ_FIELDS = ["id", "name", "display_name", "barcode", "default_code", "uom_id", "standard_price", "type"];
@@ -116,6 +129,9 @@ export async function createPurchaseProduct(input: NewProductInput): Promise<Pro
     standard_price: input.standardPrice ?? 0,
   };
   if (defaults.availableInPos === false) values.available_in_pos = false;
+  // Produit d'achat uniquement : jamais destiné à la revente par défaut.
+  if (defaults.purchaseOk) values.purchase_ok = true;
+  if (defaults.saleOk === false) values.sale_ok = false;
   for (const f of await selfOrderFields()) values[f] = false;
   if (input.barcode) values.barcode = input.barcode;
   if (input.defaultCode) values.default_code = input.defaultCode;

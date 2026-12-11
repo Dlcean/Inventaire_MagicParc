@@ -1,5 +1,6 @@
 import "server-only";
 
+import { syncPurchaseInfo, type PurchaseItem } from "./purchase-info";
 import { ensureStockTracking, trackingMessages } from "./product-setup";
 import { deltaByProduct } from "./delta";
 import { m2oId, m2oName, odoo, type OdooMany2one } from "./odoo";
@@ -242,17 +243,20 @@ export async function importSession(
   }));
   if (toCreate.length) {
     const names = [...new Set(toCreate.map((l) => `« ${l.newProduct!.name} »`))];
-    warnings.push(`Sera créé dans Odoo à l'import (${names.length}) : ${names.join(", ")} — prix d'achat du bon, suivi de l'inventaire activé, prix de vente 0, hors commande autonome.`);
+    warnings.push(`Sera créé dans Odoo à l'import (${names.length}) : ${names.join(", ")} — achat uniquement (case Vente décochée), fournisseur du bon dans l'onglet Achat, prix d'achat du bon, suivi de l'inventaire activé, hors commande autonome.`);
   }
   const existingLines = lines.filter((l) => !l.newProduct);
 
   const uoms = await productUoms([...new Set(existingLines.map((l) => l.matchedProductId!))], ctx);
+  const purchaseItems: PurchaseItem[] = [];
   const moves = existingLines.map((l) => {
     const p = uoms.get(l.matchedProductId!);
     if (!p) throw new ImportError(`Produit Odoo ${l.matchedProductId} introuvable ou archivé.`);
     // Décision MVP : pas de conversion d'unité, avertissement seulement.
     const uomMsg = uomWarning(l.uom, p.uomName);
     if (uomMsg) warnings.push(`« ${l.rawDescription} » (${l.qty}) — ${uomMsg}`);
+    // Onglet Achat : prix du bon repris seulement s'il est dans l'unité du produit Odoo.
+    purchaseItems.push({ productId: l.matchedProductId!, productName: p.name, supplierCode: l.sku, price: uomMsg ? undefined : l.unitPrice });
     // Description du mouvement = nom officiel Odoo (la désignation du bon reste dans l'historique de l'app).
     // Prix : aucun prix n'est envoyé sur la réception ; Odoo valorise avec le prix d'achat de la fiche,
     // qui sert donc de prix par défaut quand le bon n'en a pas. Le prix du bon est montré pour comparaison.
@@ -270,6 +274,12 @@ export async function importSession(
   // (et la validation) de la réception, pour que les quantités reçues entrent bien dans le stock.
   const tracking = await ensureStockTracking([...uoms.keys()], { dryRun: opts.dryRun });
   warnings.push(...trackingMessages(tracking, opts.dryRun));
+  // Onglet Achat (fournisseur, prix d'achat fournisseur) ; l'onglet Vente n'est jamais touché.
+  try {
+    warnings.push(...(await syncPurchaseInfo(purchaseItems, { id: opts.partnerId, name: session.supplierName }, { dryRun: opts.dryRun })));
+  } catch (err) {
+    warnings.push(`Onglet Achat non mis à jour : ${err instanceof Error ? err.message : String(err)}`);
+  }
   // Propositions automatiques peu sûres : à relire avant l'import (non bloquant).
   const unsure = existingLines.filter((l) => (l.matchMethod === "fuzzy" || l.matchMethod === "catalog") && l.confidence < 0.6);
   if (unsure.length) {

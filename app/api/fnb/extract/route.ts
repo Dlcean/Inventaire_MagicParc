@@ -53,6 +53,7 @@ export async function POST(req: Request) {
         d.lines.map<Line>((l) => ({
           id: newId(),
           rawDescription: l.description,
+          descriptionFr: l.descriptionFr,
           qty: l.qty,
           uom: l.uom,
           unitPrice: l.unitPrice,

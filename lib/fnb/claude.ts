@@ -29,7 +29,11 @@ function getClient(): Anthropic {
 // ---------------------------------------------------------------------------
 
 const ExtractedLineSchema = z.object({
-  description: z.string().describe("Désignation de l'article telle qu'écrite sur le document"),
+  description: z.string().describe("Désignation de l'article telle qu'écrite sur le document, dans sa langue d'origine"),
+  descriptionFr: z
+    .string()
+    .optional()
+    .describe("Traduction française de la désignation, UNIQUEMENT si le document n'est pas en français (marques, contenances et formats inchangés)"),
   qty: z.number().describe("Quantité livrée, numérique"),
   uom: z.string().optional().describe("Unité telle qu'écrite (pce, kg, L, carton, bt...)"),
   unitPrice: z.number().optional().describe("Prix unitaire HT si visible"),
@@ -53,7 +57,9 @@ const MultiDeliverySchema = z.object({
 const EXTRACTION_SYSTEM_PROMPT = `Tu es un expert en extraction de bons de livraison. Extrais uniquement les données visibles. Ne invente jamais de barcode ou SKU. Si une information est absente, laisse le champ vide. Les quantités doivent être numériques.
 
 Précisions de contexte :
-- Les documents proviennent de fournisseurs F&B (boissons, alimentaire, consommables) d'un parc de loisirs en Suisse romande. Ils sont généralement en français, parfois en allemand.
+- Les documents proviennent de fournisseurs F&B (boissons, alimentaire, consommables) d'un parc de loisirs en Suisse romande. Ils sont généralement en français, mais certains fournisseurs écrivent en allemand, italien, anglais ou autre.
+- Document dans une autre langue que le français : garde la désignation telle qu'écrite dans « description » et donne sa traduction française dans « descriptionFr » (vocabulaire F&B usuel en Suisse romande : Apfelsaft → Jus de pomme, Mineralwasser → Eau minérale, Pommes frites → Frites ; marques, contenances et formats inchangés). Document en français : laisse « descriptionFr » vide.
+- Les unités peuvent aussi être dans une autre langue (Stk, Fl., Kiste, Karton, pz, bott.) : recopie-les telles qu'écrites.
 - Les nombres peuvent utiliser l'apostrophe comme séparateur de milliers (1'250.50) et la virgule comme séparateur décimal : convertis-les en nombres.
 - Ignore les lignes de total, de TVA, de consigne/emballage vide et de frais de port, sauf si elles représentent un article réellement livré.
 - La quantité est la quantité LIVRÉE (pas la quantité commandée si les deux colonnes existent).
@@ -207,6 +213,7 @@ function normalizeDelivery(d: z.infer<typeof DeliverySchema>): ExtractionResult 
       .filter((l) => clean(l.description) && Number.isFinite(l.qty))
       .map((l) => ({
         description: l.description.trim(),
+        descriptionFr: clean(l.descriptionFr) && clean(l.descriptionFr)!.toLowerCase() !== l.description.trim().toLowerCase() ? clean(l.descriptionFr) : undefined,
         qty: l.qty,
         uom: clean(l.uom),
         unitPrice: Number.isFinite(l.unitPrice) ? l.unitPrice : undefined,
@@ -239,6 +246,8 @@ const ScoringSchema = z.object({
 export type ScoringRequest = {
   lineId: string;
   description: string;
+  /** Traduction française quand le bon est dans une autre langue. */
+  descriptionFr?: string;
   uom?: string;
   candidates: Array<{ id: number; name: string; defaultCode?: string; uomName?: string }>;
 };
@@ -259,7 +268,8 @@ export async function scoreCandidates(requests: ScoringRequest[]): Promise<Map<s
     fallbacks: "default",
     system: `Tu rapproches des lignes de bons de livraison fournisseur avec le catalogue produits Odoo d'un service F&B.
 Pour chaque ligne, attribue à chaque candidat un score entre 0 et 1 : probabilité que ce soit exactement le même article (même produit, même contenance/format).
-Un format différent (33cl vs 50cl, 6x vs 24x) doit faire chuter fortement le score. Ne réponds qu'avec les productId fournis.`,
+Un format différent (33cl vs 50cl, 6x vs 24x) doit faire chuter fortement le score. Ne réponds qu'avec les productId fournis.
+Le bon peut être dans une autre langue que le français (allemand, italien, anglais…) alors que le catalogue Odoo est en français : compare le sens, pas les mots (« Apfelsaft 2dl » = « Jus de pomme 20cl »). « descriptionFr », quand il est fourni, est une traduction française de la désignation.`,
     messages: [
       {
         role: "user",
@@ -302,7 +312,7 @@ export type CatalogProduct = { id: number; name: string; defaultCode?: string; c
 export type CatalogMatch = { productId: number | null; confidence: number; reason: string };
 
 const CATALOG_SYSTEM_PROMPT = `Tu rapproches des lignes de bons de livraison fournisseur avec le catalogue produits Odoo d'un service F&B (parc de loisirs, Suisse romande).
-Les fournisseurs écrivent les articles à leur façon (abréviations, marques raccourcies, fautes, allemand) : « coca 33cl » = « Coca-Cola Classic 33cl », « Henniez verte 50cl » = « Henniez Légère 50cl », etc.
+Les fournisseurs écrivent les articles à leur façon (abréviations, marques raccourcies, fautes) et parfois dans une autre langue (allemand, italien, anglais…) alors que le catalogue est en français : « coca 33cl » = « Coca-Cola Classic 33cl », « Henniez verte 50cl » = « Henniez Légère 50cl », « Apfelsaft 2dl » = « Jus de pomme 20cl », « Succo d'arancia » = « Jus d'orange ». Compare le sens, pas les mots ; « descriptionFr », quand il est fourni, est une traduction française de la désignation.
 Pour chaque ligne, choisis dans le catalogue fourni LE produit qui est exactement le même article, ou null.
 
 Règles strictes :
@@ -318,7 +328,7 @@ Règles strictes :
  * d'un bon à l'autre tant qu'il ne change pas).
  */
 export async function matchAgainstCatalog(
-  lines: Array<{ lineId: string; description: string; uom?: string; qty?: number }>,
+  lines: Array<{ lineId: string; description: string; descriptionFr?: string; uom?: string; qty?: number }>,
   catalog: CatalogProduct[],
 ): Promise<Map<string, CatalogMatch>> {
   const out = new Map<string, CatalogMatch>();

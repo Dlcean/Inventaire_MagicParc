@@ -32,10 +32,12 @@ export function LineReconciliationTable({
   lines,
   onChange,
   readOnly = false,
+  supplier,
 }: {
   lines: Line[];
   onChange: (lines: Line[]) => void;
   readOnly?: boolean;
+  supplier?: { name?: string; found: boolean };
 }) {
   const [selecting, setSelecting] = useState<Line | null>(null);
   const [selectTab, setSelectTab] = useState<"search" | "create" | undefined>();
@@ -133,9 +135,10 @@ export function LineReconciliationTable({
                   {readOnly ? (
                     <span className="font-medium">{line.rawDescription}</span>
                   ) : (
-                    <Input value={line.rawDescription} onChange={(e) => update(line.id, { rawDescription: e.target.value })} />
+                    <Input value={line.rawDescription} onChange={(e) => update(line.id, { rawDescription: e.target.value, descriptionFr: undefined })} />
                   )}
                   <div className="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                    {line.descriptionFr && <span title="Traduction française (bon dans une autre langue)">FR : {line.descriptionFr}</span>}
                     {line.sku && <span>Réf. {line.sku}</span>}
                     {line.barcode && <span>EAN {line.barcode}</span>}
                     {line.unitPrice !== undefined ? (
@@ -243,6 +246,7 @@ export function LineReconciliationTable({
           onOpenChange={(o) => !o && setSelecting(null)}
           onSelect={(p) => selectProduct(selecting, p)}
           onCreate={(spec) => prepareNewProduct(selecting, spec)}
+          supplier={supplier}
         />
       )}
     </div>

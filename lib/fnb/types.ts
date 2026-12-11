@@ -13,6 +13,8 @@ export type MatchMethod = "barcode" | "sku" | "memory" | "fuzzy" | "catalog" | "
 export type Line = {
   id: string;
   rawDescription: string;
+  /** Traduction française de la désignation quand le bon est dans une autre langue (sert au rapprochement). */
+  descriptionFr?: string;
   qty: number;
   uom?: string;
   unitPrice?: number;
@@ -125,6 +127,7 @@ export type Session = {
 /** Résultat brut de l'extraction Claude (schéma strict). */
 export type ExtractedLine = {
   description: string;
+  descriptionFr?: string;
   qty: number;
   uom?: string;
   unitPrice?: number;

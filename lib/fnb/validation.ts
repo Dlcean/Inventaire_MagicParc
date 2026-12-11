@@ -5,6 +5,7 @@ import { z } from "zod";
 export const LineSchema = z.object({
   id: z.string().min(1),
   rawDescription: z.string().trim().min(1, "Description obligatoire"),
+  descriptionFr: z.string().trim().max(300).optional(),
   // Règle métier : pas de quantité négative sur un bon de livraison.
   qty: z.number().finite().min(0, "Quantité négative interdite"),
   uom: z.string().optional(),

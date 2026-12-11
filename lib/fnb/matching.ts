@@ -179,9 +179,12 @@ export async function matchLines(lines: Line[], opts: { supplierPartnerId?: numb
   const candidatesByLine = new Map<string, ProductCandidate[]>();
   await Promise.all(
     fuzzy.map(async (line) => {
-      const prods = await searchByName(line.rawDescription);
+      // Bon dans une autre langue : on cherche aussi avec la traduction française (catalogue Odoo en français).
+      const texts = [line.rawDescription, line.descriptionFr].filter((x): x is string => !!x);
+      const found = (await Promise.all(texts.map((t) => searchByName(t)))).flat();
+      const prods = [...new Map(found.map((p) => [p.id, p])).values()];
       const top = prods
-        .map((p) => toCandidate(p, lexicalScore(line.rawDescription, p.display_name || p.name)))
+        .map((p) => toCandidate(p, Math.max(...texts.map((t) => lexicalScore(t, p.display_name || p.name)))))
         .sort((a, b) => b.score - a.score)
         .slice(0, 5);
       candidatesByLine.set(line.id, top);
@@ -195,6 +198,7 @@ export async function matchLines(lines: Line[], opts: { supplierPartnerId?: numb
         fuzzy.map((l) => ({
           lineId: l.id,
           description: l.rawDescription,
+          descriptionFr: l.descriptionFr,
           uom: l.uom,
           candidates: (candidatesByLine.get(l.id) ?? []).map((c) => ({ id: c.id, name: c.name, defaultCode: c.defaultCode, uomName: c.uomName })),
         })),
@@ -322,7 +326,7 @@ async function recognizeInCatalog(lines: Line[]): Promise<Map<string, ProductCan
     const catalog = await loadCatalog();
     if (!catalog.length) return out;
     const matches = await matchAgainstCatalog(
-      lines.map((l) => ({ lineId: l.id, description: l.rawDescription, uom: l.uom, qty: l.qty })),
+      lines.map((l) => ({ lineId: l.id, description: l.rawDescription, descriptionFr: l.descriptionFr, uom: l.uom, qty: l.qty })),
       catalog.map(({ p: _p, ...c }) => c),
     );
     const byId = new Map(catalog.map((c) => [c.id, c.p]));

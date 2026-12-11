@@ -321,7 +321,11 @@ export default function SessionPage({ params }: { params: Promise<{ sessionId: s
           </Button>
         </CardHeader>
         <CardContent>
-          <LineReconciliationTable lines={lines} onChange={setLines} />
+          <LineReconciliationTable
+            lines={lines}
+            onChange={setLines}
+            supplier={{ name: session.supplierName, found: !!session.supplierPartnerId }}
+          />
         </CardContent>
       </Card>
 

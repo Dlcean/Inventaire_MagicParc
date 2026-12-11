@@ -26,8 +26,11 @@ export function ProductSelector({
   onSelect,
   onCreate,
   initialTab,
+  supplier,
 }: {
   line: Line;
+  /** Fournisseur du bon : ajouté dans l'onglet Achat de la fiche à l'import. */
+  supplier?: { name?: string; found: boolean };
   initialTab?: "search" | "create";
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -78,6 +81,7 @@ export function ProductSelector({
           <DialogTitle>Produit Odoo</DialogTitle>
           <DialogDescription>
             Ligne du bon : <strong>{line.rawDescription}</strong>
+            {line.descriptionFr && <> (FR : {line.descriptionFr})</>}
             {line.sku && <> · réf. {line.sku}</>}
             {line.barcode && <> · EAN {line.barcode}</>}
           </DialogDescription>
@@ -126,16 +130,24 @@ export function ProductSelector({
             </ul>
           </div>
         ) : (
-          <CreateProductForm line={line} onCreate={onCreate} />
+          <CreateProductForm line={line} onCreate={onCreate} supplier={supplier} />
         )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function CreateProductForm({ line, onCreate }: { line: Line; onCreate: (spec: NewProductSpec) => void }) {
+function CreateProductForm({
+  line,
+  onCreate,
+  supplier,
+}: {
+  line: Line;
+  onCreate: (spec: NewProductSpec) => void;
+  supplier?: { name?: string; found: boolean };
+}) {
   const spec = line.newProduct;
-  const [name, setName] = useState(spec?.name ?? cleanProductName(line.rawDescription));
+  const [name, setName] = useState(spec?.name ?? cleanProductName(line.descriptionFr ?? line.rawDescription));
   const [barcode, setBarcode] = useState(spec?.barcode ?? line.barcode ?? "");
   const [defaultCode, setDefaultCode] = useState(spec?.defaultCode ?? line.sku ?? "");
   const [price, setPrice] = useState(spec?.standardPrice?.toString() ?? line.unitPrice?.toString() ?? "");
@@ -216,12 +228,19 @@ function CreateProductForm({ line, onCreate }: { line: Line; onCreate: (spec: Ne
         <ul className="grid gap-1.5 sm:grid-cols-2">
           <Summary ok label="Nom" value={name.trim() || "—"} />
           <Summary ok label="Prix d'achat" value={price ? `${price} CHF` : "0 CHF (à compléter)"} />
+          <Summary ok label="Achat" value="oui (case Achat cochée)" />
+          <Summary ok={false} label="Vente" value="non (case Vente décochée)" />
+          <Summary
+            ok={!!supplier?.found}
+            label="Fournisseur (onglet Achat)"
+            value={supplier?.found ? supplier.name ?? "fournisseur du bon" : `${supplier?.name ?? "fournisseur"} : introuvable dans Odoo`}
+          />
           <Summary ok={false} label="Prix de vente" value="non renseigné (0)" />
           <Summary ok label="Suivi de l'inventaire" value="oui" />
           <Summary ok={false} label="Point de vente" value={defaults?.availableInPos === null ? "module absent" : "non"} />
           <Summary ok={false} label="Commande autonome" value={defaults?.selfOrder === null ? "module absent" : "non"} />
         </ul>
-        <p className="mt-2 text-xs text-muted-foreground">Catégorie, taxes et fournisseurs se complètent ensuite dans Odoo si besoin.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Produit d&apos;achat (consommation interne) : il n&apos;est jamais rendu vendable par l&apos;app. Catégorie et taxes se complètent ensuite dans Odoo si besoin.</p>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       <DialogFooter>

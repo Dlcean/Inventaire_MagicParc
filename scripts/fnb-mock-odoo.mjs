@@ -31,7 +31,7 @@ const MOVE_UOM = process.env.MOCK_ODOO_MOVE_UOM ?? "product_uom";
 const tracking = (tracked) => (MAJOR >= 18 ? { is_storable: tracked, type: "consu" } : { type: tracked ? "product" : "consu" });
 const product = (id, name, extra = {}) => ({
   id, name, display_name: extra.default_code ? `[${extra.default_code}] ${name}` : name,
-  barcode: false, default_code: false, uom_id: UNITS, standard_price: 0, product_tmpl_id: [id, name], active: true, categ_id: [1, "All"],
+  barcode: false, default_code: false, uom_id: UNITS, standard_price: 0, product_tmpl_id: [id, name], active: true, categ_id: [1, "All"], sale_ok: true, purchase_ok: true,
   ...tracking(extra.tracked ?? true), ...extra,
 });
 
@@ -41,8 +41,8 @@ const db = {
     product(11, "Fanta Orange canette 33cl", { default_code: "FANTA33" }),
     product(12, "Eau minérale Henniez bleue 50cl", { pos_categ_ids: [1, 3] }),
     product(13, "Rivella rouge 1.5L"),
-    product(14, "Bière blonde pression (fût 20L)"),
-    product(15, "Jus de pomme 20cl", { tracked: false, standard_price: 0.85 }), // suivi de stock désactivé
+    product(14, "Bière blonde pression (fût 20L)", { sale_ok: false }), // consommation interne (non revendu tel quel)
+    product(15, "Jus de pomme 20cl", { tracked: false, standard_price: 0.85, purchase_ok: false }), // suivi de stock désactivé
     product(20, "Frites surgelées 9mm 2.5kg"),
     product(21, "Pain hot-dog 60g", { default_code: "AE-1201" }),
     product(22, "Saucisse de veau", { uom_id: KG, pos_categ_ids: [2], categ_id: [4, "Alimentation"] }),
@@ -54,7 +54,7 @@ const db = {
   ],
   "product.supplierinfo": [
     { id: 1, product_code: "SUP-777", product_id: false, product_tmpl_id: [20, "Frites surgelées 9mm 2.5kg"], partner_id: [51, "Alimentation Exemple Sàrl"] },
-    { id: 2, product_code: "BL-HEN50", product_id: [12, "Henniez"], product_tmpl_id: [12, "Henniez"], partner_id: [50, "Boissons du Léman SA"] },
+    { id: 2, product_code: "BL-HEN50", product_id: [12, "Henniez"], product_tmpl_id: [12, "Henniez"], partner_id: [50, "Boissons du Léman SA"], price: 0.9 },
   ],
   "res.partner": [
     { id: 50, name: "Boissons du Léman SA", is_company: true, supplier_rank: 5 },
@@ -79,16 +79,18 @@ const db = {
 
 // Champs exposés par fields_get selon la version (l'application s'y adapte). Tout champ absent
 // de cette liste est refusé en lecture comme en écriture, comme le fait Odoo (« Invalid field »).
-const BOOL_LABELS = { available_in_pos: "Disponible dans le PdV", self_order_available: "Disponible en commande autonome", is_storable: "Suivre l'inventaire", active: "Actif" };
+const BOOL_LABELS = { sale_ok: "Peut être vendu", purchase_ok: "Peut être acheté", available_in_pos: "Disponible dans le PdV", self_order_available: "Disponible en commande autonome", is_storable: "Suivre l'inventaire", active: "Actif" };
 const f = (...names) =>
   Object.fromEntries(names.filter(Boolean).map((n) => [n, n in BOOL_LABELS ? { type: "boolean", string: BOOL_LABELS[n] } : { type: "char", string: n }]));
 const FIELDS = {
   "stock.move": f("id", "name", "state", "picking_id", "product_id", "product_uom_qty", MOVE_UOM, "location_id", "location_dest_id",
     ...(MAJOR >= 17 ? ["quantity", "picked"] : ["quantity_done"])),
   "stock.picking": f("id", "name", "state", "origin", "partner_id", "picking_type_id", "location_id", "location_dest_id", "scheduled_date", "move_ids"),
-  "product.product": f("id", "name", "display_name", "barcode", "default_code", "uom_id", "standard_price", "product_tmpl_id", "active", "type", "categ_id", "qty_available", "incoming_qty", "list_price",
+  "product.product": f("id", "name", "display_name", "barcode", "default_code", "uom_id", "standard_price", "product_tmpl_id", "active", "type", "categ_id", "qty_available", "incoming_qty", "list_price", "sale_ok", !NO_PURCHASE && "purchase_ok",
     !NO_POS && "available_in_pos", !NO_POS && MAJOR >= 17 && "self_order_available", !NO_POS && (MAJOR >= 17 ? "pos_categ_ids" : "pos_categ_id"),
     MAJOR >= 18 && "is_storable", MAJOR < 19 && "uom_po_id"),
+  "product.supplierinfo": { ...f("id", "product_code", "product_name", "price", "min_qty"), partner_id: { type: "many2one", string: "Fournisseur" },
+    product_tmpl_id: { type: "many2one", string: "Modèle" }, product_id: { type: "many2one", string: "Variante" } },
   "res.partner": f("id", "name", "display_name", "is_company", !NO_PURCHASE && "supplier_rank"),
 };
 
@@ -104,7 +106,7 @@ let seq = 1000;
 function nameOf(model, id) {
   return db[model]?.find((r) => r.id === id)?.name ?? `#${id}`;
 }
-const M2O = { [MOVE_UOM]: "uom.uom", product_id: "product.product", uom_id: "uom.uom", uom_po_id: "uom.uom", product_uom: "uom.uom", location_id: "stock.location", location_dest_id: "stock.location", partner_id: "res.partner", picking_type_id: "stock.picking.type" };
+const M2O = { product_tmpl_id: "product.product", [MOVE_UOM]: "uom.uom", product_id: "product.product", uom_id: "uom.uom", uom_po_id: "uom.uom", product_uom: "uom.uom", location_id: "stock.location", location_dest_id: "stock.location", partner_id: "res.partner", picking_type_id: "stock.picking.type" };
 /** Les many2one sont lus sous la forme [id, nom], comme dans Odoo. */
 function normalize(vals) {
   const out = { ...vals };
@@ -192,6 +194,8 @@ function execute(model, method, args, kw) {
           rec.list_price ??= 1; // comme Odoo : prix de vente 1 par défaut
           rec.categ_id ??= [1, "All"];
           rec.product_tmpl_id ??= [id, rec.name];
+          rec.sale_ok ??= true; // comme Odoo : « Peut être vendu » coché par défaut
+          if (!NO_PURCHASE) rec.purchase_ok ??= true;
           // Comme le module Commande autonome : case cochée d'office, même si la création demande False.
           if (!NO_POS && MAJOR >= 17) rec.self_order_available = true;
         }
