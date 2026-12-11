@@ -37,15 +37,15 @@ const product = (id, name, extra = {}) => ({
 
 const db = {
   "product.product": [
-    product(10, "Coca-Cola canette 33cl", { barcode: "5449000000996", default_code: "COCA33" }),
+    product(10, "Coca-Cola canette 33cl", { barcode: "5449000000996", default_code: "COCA33", pos_categ_ids: [1], categ_id: [2, "Boissons sans alcool"] }),
     product(11, "Fanta Orange canette 33cl", { default_code: "FANTA33" }),
-    product(12, "Eau minérale Henniez bleue 50cl"),
+    product(12, "Eau minérale Henniez bleue 50cl", { pos_categ_ids: [1, 3] }),
     product(13, "Rivella rouge 1.5L"),
     product(14, "Bière blonde pression (fût 20L)"),
     product(15, "Jus de pomme 20cl", { tracked: false, standard_price: 0.85 }), // suivi de stock désactivé
     product(20, "Frites surgelées 9mm 2.5kg"),
     product(21, "Pain hot-dog 60g", { default_code: "AE-1201" }),
-    product(22, "Saucisse de veau", { uom_id: KG }),
+    product(22, "Saucisse de veau", { uom_id: KG, pos_categ_ids: [2], categ_id: [4, "Alimentation"] }),
     product(23, "Ketchup seau 5kg"),
     // Catalogue de vente (caisse) : noms différents de ceux des fournisseurs
     // lock_tracking : simule le refus d'Odoo de changer le type d'un article déjà utilisé
@@ -73,18 +73,21 @@ const db = {
     { id: 2, product_id: [12, "Henniez"], location_id: [8, "WH/Stock"], quantity: 18 },
     { id: 3, product_id: [22, "Saucisse de veau"], location_id: [8, "WH/Stock"], quantity: 42.5 },
   ],
+  "pos.category": [{ id: 1, name: "Boissons" }, { id: 2, name: "Snacks" }, { id: 3, name: "Bar" }],
   "uom.uom": [{ id: 1, name: "Units" }, { id: 2, name: "kg" }, { id: 3, name: "L" }],
 };
 
 // Champs exposés par fields_get selon la version (l'application s'y adapte). Tout champ absent
 // de cette liste est refusé en lecture comme en écriture, comme le fait Odoo (« Invalid field »).
-const f = (...names) => Object.fromEntries(names.filter(Boolean).map((n) => [n, {}]));
+const BOOL_LABELS = { available_in_pos: "Disponible dans le PdV", self_order_available: "Disponible en commande autonome", is_storable: "Suivre l'inventaire", active: "Actif" };
+const f = (...names) =>
+  Object.fromEntries(names.filter(Boolean).map((n) => [n, n in BOOL_LABELS ? { type: "boolean", string: BOOL_LABELS[n] } : { type: "char", string: n }]));
 const FIELDS = {
   "stock.move": f("id", "name", "state", "picking_id", "product_id", "product_uom_qty", MOVE_UOM, "location_id", "location_dest_id",
     ...(MAJOR >= 17 ? ["quantity", "picked"] : ["quantity_done"])),
   "stock.picking": f("id", "name", "state", "origin", "partner_id", "picking_type_id", "location_id", "location_dest_id", "scheduled_date", "move_ids"),
   "product.product": f("id", "name", "display_name", "barcode", "default_code", "uom_id", "standard_price", "product_tmpl_id", "active", "type", "categ_id", "qty_available", "incoming_qty", "list_price",
-    !NO_POS && "available_in_pos", !NO_POS && MAJOR >= 17 && "self_order_available",
+    !NO_POS && "available_in_pos", !NO_POS && MAJOR >= 17 && "self_order_available", !NO_POS && (MAJOR >= 17 ? "pos_categ_ids" : "pos_categ_id"),
     MAJOR >= 18 && "is_storable", MAJOR < 19 && "uom_po_id"),
   "res.partner": f("id", "name", "display_name", "is_company", !NO_PURCHASE && "supplier_rank"),
 };
@@ -188,6 +191,9 @@ function execute(model, method, args, kw) {
           rec.uom_id ??= UNITS;
           rec.list_price ??= 1; // comme Odoo : prix de vente 1 par défaut
           rec.categ_id ??= [1, "All"];
+          rec.product_tmpl_id ??= [id, rec.name];
+          // Comme le module Commande autonome : case cochée d'office, même si la création demande False.
+          if (!NO_POS && MAJOR >= 17) rec.self_order_available = true;
         }
         rows.push(rec);
       }

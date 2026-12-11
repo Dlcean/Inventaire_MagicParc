@@ -29,6 +29,8 @@ type OdooStockProduct = {
   default_code: string | false;
   uom_id: OdooMany2one;
   categ_id?: OdooMany2one;
+  pos_categ_ids?: number[];
+  pos_categ_id?: OdooMany2one;
   qty_available?: number;
   incoming_qty?: number;
   is_storable?: boolean;
@@ -55,7 +57,14 @@ async function receivedViaApp(): Promise<Map<number, { date: string; qty: number
 export async function getStockOverview(threshold = DEFAULT_ALERT_THRESHOLD): Promise<StockOverview> {
   const storableField = (await odoo.hasField("product.product", "is_storable")) ? "is_storable" : "type";
   const hasIncoming = await odoo.hasField("product.product", "incoming_qty");
-  const fields = ["id", "display_name", "default_code", "uom_id", "categ_id", "qty_available", storableField, ...(hasIncoming ? ["incoming_qty"] : [])];
+  // Catégorie PdV : pos_categ_ids (many2many, Odoo 17+) ou pos_categ_id (avant), si le Point de vente est installé.
+  const posField = (await odoo.hasField("product.product", "pos_categ_ids"))
+    ? "pos_categ_ids"
+    : (await odoo.hasField("product.product", "pos_categ_id"))
+      ? "pos_categ_id"
+      : null;
+  const fields = ["id", "display_name", "default_code", "uom_id", "categ_id", "qty_available", storableField,
+    ...(hasIncoming ? ["incoming_qty"] : []), ...(posField ? [posField] : [])];
   const trackedDomain: OdooDomain = storableField === "is_storable" ? [["is_storable", "=", true]] : [["type", "=", "product"]];
 
   const [tracked, received] = await Promise.all([
@@ -68,9 +77,25 @@ export async function getStockOverview(threshold = DEFAULT_ALERT_THRESHOLD): Pro
     ? await odoo.searchRead<OdooStockProduct>("product.product", [["id", "in", missingIds]], fields)
     : [];
 
+  const all = [...tracked, ...others];
+  const posNames = new Map<number, string>();
+  if (posField === "pos_categ_ids") {
+    const ids = [...new Set(all.flatMap((p) => p.pos_categ_ids ?? []))];
+    if (ids.length) {
+      const cats = await odoo
+        .searchRead<{ id: number; name: string }>("pos.category", [["id", "in", ids]], ["id", "name"])
+        .catch(() => []); // droits insuffisants sur pos.category : colonne vide plutôt qu'une erreur
+      for (const c of cats) posNames.set(c.id, c.name);
+    }
+  }
+  const posCategoriesOf = (p: OdooStockProduct): string[] =>
+    posField === "pos_categ_ids"
+      ? (p.pos_categ_ids ?? []).map((id) => posNames.get(id)).filter((n): n is string => !!n)
+      : p.pos_categ_id ? [m2oName(p.pos_categ_id) ?? ""].filter(Boolean) : [];
+
   const isTracked = (p: OdooStockProduct) => (storableField === "is_storable" ? p.is_storable === true : p.type === "product");
 
-  const rows: StockRow[] = [...tracked, ...others].map((p) => {
+  const rows: StockRow[] = all.map((p) => {
     const tracksStock = isTracked(p);
     const qty = Number(p.qty_available ?? 0);
     const r = received.get(p.id);
@@ -79,6 +104,7 @@ export async function getStockOverview(threshold = DEFAULT_ALERT_THRESHOLD): Pro
       name: p.display_name,
       defaultCode: p.default_code || undefined,
       category: m2oName(p.categ_id),
+      posCategories: posCategoriesOf(p),
       uomId: m2oId(p.uom_id),
       uomName: m2oName(p.uom_id),
       tracksStock,
@@ -97,6 +123,7 @@ export async function getStockOverview(threshold = DEFAULT_ALERT_THRESHOLD): Pro
 
   return {
     threshold,
+    hasPosCategories: !!posField,
     generatedAt: new Date().toISOString(),
     truncated: tracked.length >= MAX_PRODUCTS,
     counts: {

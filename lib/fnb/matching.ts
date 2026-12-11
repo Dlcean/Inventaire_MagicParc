@@ -25,6 +25,12 @@ export const CONFIDENCE = {
   HIGH: 0.85,
   /** Entre MEDIUM et HIGH : jaune, rapproché mais à vérifier. En dessous : rouge. */
   MEDIUM: 0.6,
+  /**
+   * Plancher de proposition automatique : entre PROPOSE et MEDIUM, le meilleur produit Odoo est
+   * présélectionné (ligne orange « à vérifier ») plutôt que laissé vide. Il est plus rapide de
+   * corriger quelques propositions fausses que de tout choisir à la main sur une grosse facture.
+   */
+  PROPOSE: 0.35,
 } as const;
 
 type OdooProduct = {
@@ -102,7 +108,7 @@ async function searchByName(description: string, limit = 25): Promise<OdooProduc
 export async function matchLines(lines: Line[], opts: { supplierPartnerId?: number; useClaude?: boolean } = {}): Promise<Line[]> {
   const useClaude = opts.useClaude ?? true;
   // Une ligne choisie manuellement (ou un produit créé) n'est jamais re-rapprochée.
-  const toMatch = lines.filter((l) => !(l.status === "manual" && l.matchedProductId));
+  const toMatch = lines.filter((l) => !(l.status === "manual" && (l.matchedProductId || l.newProduct)));
   const result = new Map(lines.map((l) => [l.id, l]));
 
   // --- 1. Barcodes (une seule requête pour toutes les lignes) ---
@@ -224,6 +230,15 @@ export async function matchLines(lines: Line[], opts: { supplierPartnerId?: numb
       const { reason, ...c } = cat;
       cands = [c, ...cands.filter((x) => x.id !== c.id)].slice(0, 6);
       result.set(line.id, { ...applyMatch(line, c, "catalog", c.score, reason), candidates: cands });
+    } else if (Math.max(best?.score ?? 0, cat?.score ?? 0) >= CONFIDENCE.PROPOSE) {
+      // Proposition par défaut (confiance faible, statut « pending ») : l'utilisateur corrige si besoin.
+      if (cat && cat.score > (best?.score ?? 0)) {
+        const { reason, ...c } = cat;
+        cands = [c, ...cands.filter((x) => x.id !== c.id)].slice(0, 6);
+        result.set(line.id, { ...applyMatch(line, c, "catalog", c.score, reason), candidates: cands });
+      } else {
+        result.set(line.id, { ...applyMatch(line, best!, "fuzzy", best!.score, "Proposition automatique : à vérifier"), candidates: cands });
+      }
     } else {
       // --- 4. Aucun match satisfaisant → création proposée ---
       result.set(line.id, {

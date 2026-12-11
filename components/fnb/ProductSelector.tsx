@@ -9,28 +9,30 @@ import { Input } from "@/components/fnb/ui/input";
 import { Label } from "@/components/fnb/ui/label";
 import { api } from "@/lib/fnb/client-api";
 import { cleanProductName } from "@/lib/fnb/product-name";
-import type { Line, ProductCandidate } from "@/lib/fnb/types";
+import type { Line, NewProductSpec, ProductCandidate } from "@/lib/fnb/types";
 import { cn } from "@/lib/fnb/utils";
 
 /**
  * Sélection manuelle du produit Odoo pour une ligne :
  *  - candidats proposés par le matching (avec score),
  *  - recherche libre (nom, référence interne, code-barres),
- *  - création d'un produit d'achat (nom nettoyé, prix d'achat du bon, suivi de l'inventaire,
- *    hors point de vente) avec résumé des valeurs avant confirmation.
+ *  - produit à créer (nom nettoyé, prix d'achat du bon, suivi de l'inventaire, hors commande
+ *    autonome) : préparé ici, créé dans Odoo SEULEMENT à l'import du bon.
  */
 export function ProductSelector({
   line,
   open,
   onOpenChange,
   onSelect,
+  onCreate,
   initialTab,
 }: {
   line: Line;
   initialTab?: "search" | "create";
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSelect: (product: ProductCandidate, created: boolean) => void;
+  onSelect: (product: ProductCandidate) => void;
+  onCreate: (spec: NewProductSpec) => void;
 }) {
   const [tab, setTab] = useState<"search" | "create">("search");
   const [query, setQuery] = useState("");
@@ -102,7 +104,7 @@ export function ProductSelector({
                 <li key={c.id}>
                   <button
                     type="button"
-                    onClick={() => onSelect(c, false)}
+                    onClick={() => onSelect(c)}
                     className={cn(
                       "flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left hover:bg-accent",
                       c.id === line.matchedProductId && "border-primary bg-accent",
@@ -124,21 +126,21 @@ export function ProductSelector({
             </ul>
           </div>
         ) : (
-          <CreateProductForm line={line} onCreated={(p) => onSelect(p, true)} />
+          <CreateProductForm line={line} onCreate={onCreate} />
         )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function CreateProductForm({ line, onCreated }: { line: Line; onCreated: (p: ProductCandidate) => void }) {
-  const [name, setName] = useState(cleanProductName(line.rawDescription));
-  const [barcode, setBarcode] = useState(line.barcode ?? "");
-  const [defaultCode, setDefaultCode] = useState(line.sku ?? "");
-  const [price, setPrice] = useState(line.unitPrice?.toString() ?? "");
+function CreateProductForm({ line, onCreate }: { line: Line; onCreate: (spec: NewProductSpec) => void }) {
+  const spec = line.newProduct;
+  const [name, setName] = useState(spec?.name ?? cleanProductName(line.rawDescription));
+  const [barcode, setBarcode] = useState(spec?.barcode ?? line.barcode ?? "");
+  const [defaultCode, setDefaultCode] = useState(spec?.defaultCode ?? line.sku ?? "");
+  const [price, setPrice] = useState(spec?.standardPrice?.toString() ?? line.unitPrice?.toString() ?? "");
   const [uomId, setUomId] = useState<number | undefined>();
   const [uoms, setUoms] = useState<Array<{ id: number; name: string }>>([]);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [defaults, setDefaults] = useState<{ availableInPos: false | null; selfOrder: false | null } | null>(null);
 
@@ -147,31 +149,26 @@ function CreateProductForm({ line, onCreated }: { line: Line; onCreated: (p: Pro
     api<Array<{ id: number; name: string }>>("/api/fnb/odoo/uoms")
       .then((u) => {
         setUoms(u);
-        setUomId(u.find((x) => /^(units?|unités?|pce|pièces?)$/i.test(x.name))?.id ?? u[0]?.id);
+        setUomId(spec?.uomId ?? u.find((x) => /^(units?|unités?|pce|pièces?)$/i.test(x.name))?.id ?? u[0]?.id);
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
 
-  async function submit() {
-    setBusy(true);
-    setError(null);
-    try {
-      const p = await api<ProductCandidate>("/api/fnb/odoo/products", {
-        method: "POST",
-        json: {
-          name,
-          barcode: barcode || undefined,
-          defaultCode: defaultCode || undefined,
-          uomId,
-          standardPrice: price ? Number(price.replace(",", ".")) : undefined,
-        },
-      });
-      onCreated(p);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
+  function submit() {
+    const p = price.trim() ? Number(price.replace(",", ".")) : undefined;
+    if (p !== undefined && (!Number.isFinite(p) || p < 0)) {
+      setError("Prix d'achat invalide.");
+      return;
     }
+    // Rien n'est écrit dans Odoo ici : le produit sera créé au moment de l'import du bon.
+    onCreate({
+      name: name.trim(),
+      standardPrice: p,
+      uomId,
+      uomName: uoms.find((u) => u.id === uomId)?.name,
+      barcode: barcode.trim() || undefined,
+      defaultCode: defaultCode.trim() || undefined,
+    });
   }
 
   return (
@@ -215,7 +212,7 @@ function CreateProductForm({ line, onCreated }: { line: Line; onCreated: (p: Pro
       </div>
 
       <div className="rounded-lg border bg-muted/40 p-3 text-sm" aria-label="Valeurs appliquées dans Odoo">
-        <p className="mb-2 font-semibold">Sera créé dans Odoo avec :</p>
+        <p className="mb-2 font-semibold">Sera créé dans Odoo au moment de l&apos;import du bon, avec :</p>
         <ul className="grid gap-1.5 sm:grid-cols-2">
           <Summary ok label="Nom" value={name.trim() || "—"} />
           <Summary ok label="Prix d'achat" value={price ? `${price} CHF` : "0 CHF (à compléter)"} />
@@ -228,8 +225,8 @@ function CreateProductForm({ line, onCreated }: { line: Line; onCreated: (p: Pro
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       <DialogFooter>
-        <Button onClick={submit} disabled={busy || name.trim().length < 2}>
-          {busy && <Loader2 className="animate-spin" />} Créer dans Odoo et associer
+        <Button onClick={submit} disabled={name.trim().length < 2}>
+          <PackagePlus /> Associer (créé à l&apos;import)
         </Button>
       </DialogFooter>
     </div>

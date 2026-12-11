@@ -6,8 +6,9 @@ import { Badge } from "@/components/fnb/ui/badge";
 import { Button } from "@/components/fnb/ui/button";
 import { Input } from "@/components/fnb/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/fnb/ui/table";
-import type { Line, MatchMethod, ProductCandidate } from "@/lib/fnb/types";
+import type { Line, MatchMethod, NewProductSpec, ProductCandidate } from "@/lib/fnb/types";
 import { uomWarning } from "@/lib/fnb/uom";
+import { hasProduct } from "@/lib/fnb/lines";
 import { cn } from "@/lib/fnb/utils";
 import { ProductSelector } from "./ProductSelector";
 import { ConfidenceIndicator, confidenceLevel } from "./StatusBadges";
@@ -19,7 +20,7 @@ const METHOD_LABEL: Record<MatchMethod, string> = {
   fuzzy: "IA",
   catalog: "IA catalogue",
   manual: "Manuel",
-  created: "Créé",
+  created: "À créer",
 };
 
 /**
@@ -45,7 +46,7 @@ export function LineReconciliationTable({
 
   const update = (id: string, patch: Partial<Line>) => onChange(lines.map((l) => (l.id === id ? { ...l, ...patch } : l)));
 
-  const selectProduct = (line: Line, p: ProductCandidate, created: boolean) => {
+  const selectProduct = (line: Line, p: ProductCandidate) => {
     // Un choix humain vaut confiance 1 : la ligne passe au vert et ne sera plus re-rapprochée.
     update(line.id, {
       matchedProductId: p.id,
@@ -53,8 +54,26 @@ export function LineReconciliationTable({
       matchedUomId: p.uomId,
       matchedUomName: p.uomName,
       matchedStandardPrice: p.standardPrice,
-      matchMethod: created ? "created" : "manual",
+      newProduct: undefined,
+      matchMethod: "manual",
       matchReason: undefined,
+      confidence: 1,
+      status: "manual",
+    });
+    setSelecting(null);
+  };
+
+  /** Produit à créer : seulement préparé ; créé dans Odoo au moment de l'import du bon. */
+  const prepareNewProduct = (line: Line, spec: NewProductSpec) => {
+    update(line.id, {
+      newProduct: spec,
+      matchedProductId: undefined,
+      matchedProductName: spec.name,
+      matchedUomId: spec.uomId,
+      matchedUomName: spec.uomName,
+      matchedStandardPrice: spec.standardPrice,
+      matchMethod: "created",
+      matchReason: "Nouveau produit : créé dans Odoo à l'import",
       confidence: 1,
       status: "manual",
     });
@@ -73,14 +92,14 @@ export function LineReconciliationTable({
     low: lines.filter((l) => confidenceLevel(l) === "low").length,
   };
 
-  const uomMismatches = lines.filter((l) => l.matchedProductId && uomWarning(l.uom, l.matchedUomName)).length;
+  const uomMismatches = lines.filter((l) => hasProduct(l) && uomWarning(l.uom, l.matchedUomName)).length;
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Badge variant="success">{counts.high} confirmée(s)</Badge>
         <Badge variant="warning">{counts.medium} à vérifier</Badge>
-        <Badge variant="destructive">{counts.low} sans produit / douteuse(s)</Badge>
+        <Badge variant="destructive">{counts.low} sans produit</Badge>
         {uomMismatches > 0 && (
           <Badge variant="warning">
             <AlertTriangle className="h-3 w-3" /> {uomMismatches} unité(s) différente(s) du bon : vérifier les quantités
@@ -121,6 +140,8 @@ export function LineReconciliationTable({
                     {line.barcode && <span>EAN {line.barcode}</span>}
                     {line.unitPrice !== undefined ? (
                       <span>PU {line.unitPrice.toFixed(2)} (bon)</span>
+                    ) : line.newProduct?.standardPrice !== undefined ? (
+                      <span>PU {line.newProduct.standardPrice.toFixed(2)} (nouveau produit)</span>
                     ) : line.matchedStandardPrice !== undefined ? (
                       <span title="Pas de prix sur le bon : Odoo garde le prix d'achat de la fiche produit">
                         PU {line.matchedStandardPrice.toFixed(2)} (fiche Odoo)
@@ -157,11 +178,11 @@ export function LineReconciliationTable({
                     className={cn(
                       "flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm",
                       !readOnly && "hover:bg-accent",
-                      !line.matchedProductId && "border-dashed border-destructive/50 text-destructive",
+                      !hasProduct(line) && "border-dashed border-destructive/50 text-destructive",
                     )}
                   >
                     <span className="min-w-0">
-                      {line.matchedProductId ? (
+                      {hasProduct(line) ? (
                         <>
                           <span className="block truncate font-medium" title="Nom officiel Odoo importé">
                             {line.matchedProductName}
@@ -184,7 +205,7 @@ export function LineReconciliationTable({
                       !readOnly && <Link2 className="h-4 w-4 shrink-0" />
                     )}
                   </button>
-                  {!readOnly && !line.matchedProductId && (
+                  {!readOnly && !hasProduct(line) && (
                     <Button variant="outline" size="sm" className="mt-1.5 w-full" onClick={() => openSelector(line, "create")}>
                       <PackagePlus /> Créer le produit
                     </Button>
@@ -220,7 +241,8 @@ export function LineReconciliationTable({
           initialTab={selectTab}
           open={!!selecting}
           onOpenChange={(o) => !o && setSelecting(null)}
-          onSelect={(p, created) => selectProduct(selecting, p, created)}
+          onSelect={(p) => selectProduct(selecting, p)}
+          onCreate={(spec) => prepareNewProduct(selecting, spec)}
         />
       )}
     </div>
@@ -229,7 +251,7 @@ export function LineReconciliationTable({
 
 /** Unité du bon vs unité Odoo : la quantité doit être saisie dans l'unité Odoo (pas de conversion en MVP). */
 function UomCell({ line }: { line: Line }) {
-  const warning = line.matchedProductId ? uomWarning(line.uom, line.matchedUomName) : null;
+  const warning = hasProduct(line) ? uomWarning(line.uom, line.matchedUomName) : null;
   return (
     <div className="space-y-0.5">
       <div className="text-muted-foreground">{line.uom ?? "—"}</div>

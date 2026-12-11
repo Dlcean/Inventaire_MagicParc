@@ -1,3 +1,4 @@
+import { hasProduct } from "@/lib/fnb/lines";
 import { handleError, ok } from "@/lib/fnb/api";
 import { denyUnlessFnbAdmin } from "@/lib/fnb/guard";
 import { listSessions } from "@/lib/fnb/session";
@@ -14,7 +15,7 @@ export async function GET() {
       sessions.map(({ lines, versions, ...s }) => ({
         ...s,
         lineCount: lines.length,
-        unmatchedCount: lines.filter((l) => !l.matchedProductId).length,
+        unmatchedCount: lines.filter((l) => !hasProduct(l)).length,
         versionCount: versions.length,
       })),
     );

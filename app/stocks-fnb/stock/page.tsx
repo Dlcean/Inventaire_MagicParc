@@ -12,6 +12,17 @@ import type { StockOverview, StockRow, StockStatus } from "@/lib/fnb/types";
 import { cn, formatDate, formatQty } from "@/lib/fnb/utils";
 
 type Filter = "all" | "alert" | "untracked";
+type Sort = "status" | "pos" | "categ" | "name";
+
+/** Valeur de filtre « sans catégorie ». */
+const NONE = "__none__";
+const ALL = "";
+
+const SELECT_CLASS = "h-9 rounded-md border border-input bg-background px-2 text-sm";
+
+function categoryOptions(values: string[]): string[] {
+  return [...new Set(values)].sort((a, b) => a.localeCompare(b, "fr"));
+}
 
 const STATUS: Record<StockStatus, { label: string; variant: "destructive" | "warning" | "success" | "outline" }> = {
   low: { label: "Stock bas", variant: "warning" },
@@ -28,6 +39,9 @@ export default function StockDashboardPage() {
   const [thresholdInput, setThresholdInput] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
+  const [posFilter, setPosFilter] = useState<string>(ALL);
+  const [categFilter, setCategFilter] = useState<string>(ALL);
+  const [sort, setSort] = useState<Sort>("status");
   const [notify, setNotify] = useState(false);
   const alerted = useRef<Set<number> | null>(null);
 
@@ -102,14 +116,22 @@ export default function StockDashboardPage() {
     }
   };
 
+  const posOptions = useMemo(() => categoryOptions((data?.rows ?? []).flatMap((r) => r.posCategories)), [data]);
+  const categOptions = useMemo(() => categoryOptions((data?.rows ?? []).map((r) => r.category).filter((c): c is string => !!c)), [data]);
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (data?.rows ?? []).filter(
+    const rows = (data?.rows ?? []).filter(
       (r) =>
         (filter === "all" || (filter === "alert" ? r.status === "low" : r.status === "zero" || r.status === "untracked")) &&
+        (posFilter === ALL || (posFilter === NONE ? !r.posCategories.length : r.posCategories.includes(posFilter))) &&
+        (categFilter === ALL || (categFilter === NONE ? !r.category : r.category === categFilter)) &&
         (!q || r.name.toLowerCase().includes(q) || r.defaultCode?.toLowerCase().includes(q)),
     );
-  }, [data, filter, query]);
+    if (sort === "status") return rows; // ordre du serveur : alertes d'abord
+    const key = (r: StockRow) => (sort === "pos" ? r.posCategories[0] ?? "\uffff" : sort === "categ" ? r.category ?? "\uffff" : "");
+    return [...rows].sort((a, b) => key(a).localeCompare(key(b), "fr") || a.name.localeCompare(b.name, "fr"));
+  }, [data, filter, query, posFilter, categFilter, sort]);
 
   const alerts = data?.rows.filter((r) => r.status === "low") ?? [];
 
@@ -198,6 +220,28 @@ export default function StockDashboardPage() {
                 {label} <span className="opacity-70">({n})</span>
               </Button>
             ))}
+            {data.hasPosCategories && (
+              <select aria-label="Catégorie PdV" className={SELECT_CLASS} value={posFilter} onChange={(e) => setPosFilter(e.target.value)}>
+                <option value={ALL}>Catégorie PdV : toutes</option>
+                {posOptions.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+                <option value={NONE}>Sans catégorie PdV</option>
+              </select>
+            )}
+            <select aria-label="Catégorie de produit" className={SELECT_CLASS} value={categFilter} onChange={(e) => setCategFilter(e.target.value)}>
+              <option value={ALL}>Catégorie de produit : toutes</option>
+              {categOptions.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+              <option value={NONE}>Sans catégorie</option>
+            </select>
+            <select aria-label="Trier par" className={SELECT_CLASS} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+              <option value="status">Tri : alertes d&apos;abord</option>
+              {data.hasPosCategories && <option value="pos">Tri : catégorie PdV</option>}
+              <option value="categ">Tri : catégorie de produit</option>
+              <option value="name">Tri : nom</option>
+            </select>
             <div className="relative ml-auto w-full sm:w-64">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input className="pl-8" placeholder="Rechercher un produit" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -209,6 +253,8 @@ export default function StockDashboardPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Produit Odoo</TableHead>
+                  {data.hasPosCategories && <TableHead className="hidden md:table-cell">Catégorie PdV</TableHead>}
+                  <TableHead className="hidden md:table-cell">Catégorie de produit</TableHead>
                   <TableHead className="text-right">En stock</TableHead>
                   <TableHead className="hidden w-40 md:table-cell">Niveau</TableHead>
                   <TableHead className="hidden text-right sm:table-cell">Attendu</TableHead>
@@ -218,11 +264,11 @@ export default function StockDashboardPage() {
               </TableHeader>
               <TableBody>
                 {visible.map((r) => (
-                  <StockLine key={r.productId} r={r} threshold={data.threshold} />
+                  <StockLine key={r.productId} r={r} threshold={data.threshold} showPos={data.hasPosCategories} />
                 ))}
                 {!visible.length && (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
+                    <TableCell colSpan={data.hasPosCategories ? 8 : 7} className="py-10 text-center text-muted-foreground">
                       <PackageX className="mx-auto mb-2 h-6 w-6" />
                       Aucun produit pour ce filtre.
                     </TableCell>
@@ -246,15 +292,21 @@ function Kpi({ label, value, tone }: { label: string; value: number; tone?: "war
   );
 }
 
-function StockLine({ r, threshold }: { r: StockRow; threshold: number }) {
+function StockLine({ r, threshold, showPos }: { r: StockRow; threshold: number; showPos: boolean }) {
   const s = STATUS[r.status];
   const pct = r.qtyAvailable === undefined ? 0 : Math.max(0, Math.min(100, (r.qtyAvailable / Math.max(threshold * 2, 1)) * 100));
   return (
     <TableRow className={cn(r.status === "low" && "bg-warning/5")}>
       <TableCell>
         <div className="font-medium">{r.name}</div>
-        <div className="text-xs text-muted-foreground">{[r.category, r.defaultCode].filter(Boolean).join(" · ")}</div>
+        {r.defaultCode && <div className="text-xs text-muted-foreground">{r.defaultCode}</div>}
       </TableCell>
+      {showPos && (
+        <TableCell className="hidden text-sm md:table-cell">
+          {r.posCategories.length ? r.posCategories.join(", ") : <span className="text-muted-foreground">—</span>}
+        </TableCell>
+      )}
+      <TableCell className="hidden text-sm md:table-cell">{r.category ?? <span className="text-muted-foreground">—</span>}</TableCell>
       <TableCell className="text-right">
         {r.qtyAvailable === undefined ? (
           <span className="text-muted-foreground">—</span>

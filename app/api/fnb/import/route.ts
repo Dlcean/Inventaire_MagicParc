@@ -1,8 +1,10 @@
 import { fail, handleError, ok } from "@/lib/fnb/api";
 import { denyUnlessFnbAdmin } from "@/lib/fnb/guard";
 import { rememberLines } from "@/lib/fnb/aliases";
-import { applyAdjustment, importSession, planAdjustment, refreshPickingState } from "@/lib/fnb/receipt";
-import { currentVersion, getSession, saveSession } from "@/lib/fnb/session";
+import { materializeNewProducts } from "@/lib/fnb/product-setup";
+import { applyAdjustment, importSession, planAdjustment, preflightImport, refreshPickingState } from "@/lib/fnb/receipt";
+import { commitVersion, currentVersion, getSession, saveSession } from "@/lib/fnb/session";
+import type { Session } from "@/lib/fnb/types";
 import { ImportRequestSchema } from "@/lib/fnb/validation";
 
 export const runtime = "nodejs";
@@ -34,6 +36,13 @@ export async function POST(req: Request) {
       if (body.validate && !body.confirmValidate) {
         return fail("La validation du picking nécessite une confirmation explicite (confirmValidate).");
       }
+      // Les produits « à créer » ne sont créés dans Odoo qu'ici, juste avant la réception,
+      // après les contrôles (rien n'est créé si le bon ne peut pas être importé).
+      let createdMsg: string | undefined;
+      if (!body.dryRun && session.lines.some((l) => l.newProduct)) {
+        await preflightImport(session);
+        createdMsg = await createPendingProducts(session);
+      }
       const report = await importSession(session, {
         dryRun: body.dryRun,
         validate: body.validate,
@@ -46,6 +55,7 @@ export async function POST(req: Request) {
         session.odooPickingState = report.pickingState;
         session.importedVersion = currentVersion(session).version;
         session.markedModified = false;
+        if (createdMsg) report.warnings.unshift(createdMsg);
         await saveSession(session);
         // Import validé par une personne : toutes les correspondances du bon sont mémorisées.
         await rememberLines(session.lines, session.supplierPartnerId);
@@ -59,6 +69,7 @@ export async function POST(req: Request) {
       const plan = await planAdjustment(session, body.strategy);
       return ok({ plan, session });
     }
+    if (session.lines.some((l) => l.newProduct)) await createPendingProducts(session);
     const { plan, adjustment } = await applyAdjustment(session, { dryRun: false, strategy: body.strategy });
     session.adjustments = [...(session.adjustments ?? []), adjustment];
     session.importedVersion = adjustment.toVersion;
@@ -71,4 +82,17 @@ export async function POST(req: Request) {
   } catch (err) {
     return handleError("import", err);
   }
+}
+
+/** Crée dans Odoo les produits « à créer » du bon, enregistre la version reliée et la sauvegarde aussitôt (pas de doublon en cas de nouvel essai). */
+async function createPendingProducts(session: Session): Promise<string> {
+  const { lines, created, reused, warnings } = await materializeNewProducts(session.lines);
+  const parts = [
+    created.length ? `Produit(s) créé(s) dans Odoo (hors commande autonome, suivi de l'inventaire activé) : ${created.map((n) => `« ${n} »`).join(", ")}.` : "",
+    reused.length ? `Produit(s) déjà présent(s) dans Odoo, réutilisé(s) : ${reused.map((n) => `« ${n} »`).join(", ")}.` : "",
+    ...warnings,
+  ].filter(Boolean);
+  commitVersion(session, lines, "import", parts.join(" ") || "Produits reliés");
+  await saveSession(session);
+  return parts.join(" ");
 }

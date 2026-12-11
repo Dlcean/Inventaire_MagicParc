@@ -4,17 +4,22 @@ import type { Line, SessionStatus } from "@/lib/fnb/types";
 import { Check } from "lucide-react";
 
 /** Seuils identiques à lib/matching.ts (CONFIDENCE). */
-export function confidenceLevel(line: Pick<Line, "confidence" | "matchedProductId">): "high" | "medium" | "low" {
+export function confidenceLevel(line: Pick<Line, "confidence" | "matchedProductId" | "newProduct">): "high" | "medium" | "low" {
+  if (line.newProduct) return "high"; // produit à créer : choix humain explicite
   if (!line.matchedProductId) return "low";
   if (line.confidence >= 0.85) return "high";
-  if (line.confidence >= 0.6) return "medium";
-  return "low";
+  // Produit proposé, même à confiance faible : jaune « à vérifier » (rouge = aucun produit).
+  return "medium";
 }
 
 export function ConfidenceIndicator({ line }: { line: Line }) {
   const level = confidenceLevel(line);
   const color = { high: "bg-success", medium: "bg-warning", low: "bg-destructive" }[level];
-  const label = { high: "Confiance élevée", medium: "À vérifier", low: "Non rapproché / douteux" }[level];
+  const label = {
+    high: "Confiance élevée",
+    medium: line.confidence < 0.6 ? "Proposé automatiquement, confiance faible : à vérifier" : "À vérifier",
+    low: "Non rapproché",
+  }[level];
   return (
     <div className="flex items-center gap-2" title={`${label} (${Math.round(line.confidence * 100)} %)`}>
       <span className={cn("inline-block h-3 w-3 shrink-0 rounded-full", color)} aria-hidden />

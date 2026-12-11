@@ -18,6 +18,16 @@ export const LineSchema = z.object({
   matchedStandardPrice: z.number().optional(),
   matchMethod: z.enum(["barcode", "sku", "memory", "fuzzy", "catalog", "manual", "created"]).optional(),
   matchReason: z.string().max(300).optional(),
+  newProduct: z
+    .object({
+      name: z.string().trim().min(2).max(200),
+      standardPrice: z.number().finite().min(0).optional(),
+      uomId: z.number().int().positive().optional(),
+      uomName: z.string().optional(),
+      barcode: z.string().trim().optional(),
+      defaultCode: z.string().trim().optional(),
+    })
+    .optional(),
   confidence: z.number().min(0).max(1),
   status: z.enum(["pending", "matched", "manual", "new_product"]),
   candidates: z

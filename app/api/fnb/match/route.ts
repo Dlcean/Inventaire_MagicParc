@@ -1,3 +1,4 @@
+import { hasProduct } from "@/lib/fnb/lines";
 import { fail, handleError, ok } from "@/lib/fnb/api";
 import { denyUnlessFnbAdmin } from "@/lib/fnb/guard";
 import { findSupplier, matchLines } from "@/lib/fnb/matching";
@@ -30,15 +31,15 @@ export async function POST(req: Request) {
     commitVersion(session, lines, "matching", "Rapprochement automatique Odoo");
 
     if (session.status === "draft" || session.status === "matched") {
-      session.status = lines.every((l) => l.matchedProductId) ? "matched" : "draft";
+      session.status = lines.every(hasProduct) ? "matched" : "draft";
     }
     await saveSession(session);
 
     const stats = {
       total: lines.length,
-      matched: lines.filter((l) => l.matchedProductId).length,
+      matched: lines.filter(hasProduct).length,
       toReview: lines.filter((l) => l.matchedProductId && l.confidence < 0.85).length,
-      unmatched: lines.filter((l) => !l.matchedProductId).length,
+      unmatched: lines.filter((l) => !hasProduct(l)).length,
     };
     return ok({ session, stats });
   } catch (err) {

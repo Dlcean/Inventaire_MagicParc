@@ -25,6 +25,11 @@ export type Line = {
   /** Prix d'achat de la fiche Odoo : utilisé par défaut quand le bon n'a pas de prix. */
   matchedStandardPrice?: number;
   matchMethod?: MatchMethod;
+  /**
+   * Produit à créer dans Odoo AU MOMENT DE L'IMPORT (rien n'est écrit dans Odoo avant).
+   * Quand il est renseigné, matchedProductId est vide jusqu'à l'import.
+   */
+  newProduct?: NewProductSpec;
   /** Explication courte du rapprochement (ex. « coca 33cl = Coca-Cola Classic 33cl »). */
   matchReason?: string;
   /** Confiance 0-1 : extraction puis remplacée par la confiance du matching. */
@@ -34,6 +39,15 @@ export type Line = {
   candidates?: ProductCandidate[];
   /** Pour les Excel multi-livraisons : référence de la livraison d'origine. */
   sourceDeliveryRef?: string;
+};
+
+export type NewProductSpec = {
+  name: string;
+  standardPrice?: number;
+  uomId?: number;
+  uomName?: string;
+  barcode?: string;
+  defaultCode?: string;
 };
 
 export type ProductCandidate = {
@@ -167,7 +181,10 @@ export type StockRow = {
   productId: number;
   name: string;
   defaultCode?: string;
+  /** Catégorie de produit Odoo (categ_id). */
   category?: string;
+  /** Catégories Point de vente (pos_categ_ids) — vide si le PdV n'est pas installé. */
+  posCategories: string[];
   uomId?: number;
   uomName?: string;
   /** Case « Suivre l'inventaire » cochée dans Odoo. */
@@ -187,6 +204,8 @@ export type StockOverview = {
   threshold: number;
   generatedAt: string;
   truncated: boolean;
+  /** Le Point de vente est installé : la colonne « Catégorie PdV » a un sens. */
+  hasPosCategories: boolean;
   counts: { tracked: number; low: number; zero: number; untracked: number };
   rows: StockRow[];
 };

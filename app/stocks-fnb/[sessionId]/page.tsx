@@ -1,5 +1,6 @@
 "use client";
 
+import { hasProduct } from "@/lib/fnb/lines";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -117,7 +118,7 @@ export default function SessionPage({ params }: { params: Promise<{ sessionId: s
   }, [session, lines, header]);
 
   const invalidQty = lines.some((l) => !Number.isFinite(l.qty) || l.qty < 0);
-  const allMatched = lines.length > 0 && lines.every((l) => l.matchedProductId);
+  const allMatched = lines.length > 0 && lines.every(hasProduct);
   const isImported = !!session?.odooPickingId;
 
   /** Delta entre la version importée dans Odoo et l'état courant (éventuellement non enregistré). */

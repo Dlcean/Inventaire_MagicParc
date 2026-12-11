@@ -6,6 +6,7 @@ import { m2oId, m2oName, odoo, type OdooMany2one } from "./odoo";
 import { pickingOrigin as originFor } from "./origin";
 import { currentVersion, importedLines } from "./session";
 import { uomWarning } from "./uom";
+import { hasProduct } from "./lines";
 import type { ImportReport, Line, OdooAdjustment, Session } from "./types";
 
 /**
@@ -98,7 +99,7 @@ export function validateLinesForImport(lines: Line[]): string[] {
   if (!lines.length) errors.push("Le bon ne contient aucune ligne.");
   lines.forEach((l, i) => {
     const label = `Ligne ${i + 1} (${l.rawDescription})`;
-    if (!l.matchedProductId) errors.push(`${label} : aucun produit Odoo associé.`);
+    if (!hasProduct(l)) errors.push(`${label} : aucun produit Odoo associé.`);
     if (!Number.isFinite(l.qty)) errors.push(`${label} : quantité invalide.`);
     else if (l.qty < 0) errors.push(`${label} : quantité négative interdite sur une réception.`);
   });
@@ -172,7 +173,29 @@ async function readPicking(id: number) {
 }
 
 /**
+ * Contrôles à faire AVANT toute écriture (y compris la création des nouveaux produits) :
+ * lignes valides et pas de réception déjà existante pour ce bon.
+ */
+export async function preflightImport(session: Session): Promise<void> {
+  if (session.odooPickingId) {
+    throw new ImportError(`Ce bon est déjà importé (picking ${session.odooPickingName ?? session.odooPickingId}). Utiliser « Appliquer les modifications ».`);
+  }
+  const errors = validateLinesForImport(session.lines);
+  if (errors.length) throw new ImportError(errors.join("\n"));
+  const origin = pickingOrigin(session);
+  const existing = await odoo.searchRead<{ id: number; name: string }>(
+    "stock.picking",
+    [["origin", "=", origin], ["state", "!=", "cancel"]],
+    ["id", "name"],
+    { limit: 1 },
+  );
+  if (existing.length) throw new ImportError(`Une réception ${existing[0].name} avec l'origine ${origin} existe déjà dans Odoo.`);
+}
+
+/**
  * Import d'une session dans Odoo : création du stock.picking (réception).
+ * Les produits « à créer » doivent avoir été créés juste avant (materializeNewProducts) ;
+ * en simulation, ils sont seulement annoncés.
  */
 export async function importSession(
   session: Session,
@@ -205,8 +228,26 @@ export async function importSession(
     return l.qty > 0;
   });
 
-  const uoms = await productUoms([...new Set(lines.map((l) => l.matchedProductId!))], ctx);
-  const moves = lines.map((l) => {
+  // Produits à créer : annoncés en simulation ; en import réel, ils ont déjà été créés par la route.
+  const toCreate = lines.filter((l) => l.newProduct);
+  if (toCreate.length && !opts.dryRun) throw new ImportError("Produits à créer non traités : relancer l'import.");
+  const newMoves = toCreate.map((l) => ({
+    productId: 0,
+    productName: `${l.newProduct!.name} (nouveau)`,
+    qty: l.qty,
+    uomId: l.newProduct!.uomId ?? 0,
+    name: l.newProduct!.name,
+    unitCost: l.newProduct!.standardPrice,
+    bonPrice: l.unitPrice,
+  }));
+  if (toCreate.length) {
+    const names = [...new Set(toCreate.map((l) => `« ${l.newProduct!.name} »`))];
+    warnings.push(`Sera créé dans Odoo à l'import (${names.length}) : ${names.join(", ")} — prix d'achat du bon, suivi de l'inventaire activé, prix de vente 0, hors commande autonome.`);
+  }
+  const existingLines = lines.filter((l) => !l.newProduct);
+
+  const uoms = await productUoms([...new Set(existingLines.map((l) => l.matchedProductId!))], ctx);
+  const moves = existingLines.map((l) => {
     const p = uoms.get(l.matchedProductId!);
     if (!p) throw new ImportError(`Produit Odoo ${l.matchedProductId} introuvable ou archivé.`);
     // Décision MVP : pas de conversion d'unité, avertissement seulement.
@@ -229,6 +270,12 @@ export async function importSession(
   // (et la validation) de la réception, pour que les quantités reçues entrent bien dans le stock.
   const tracking = await ensureStockTracking([...uoms.keys()], { dryRun: opts.dryRun });
   warnings.push(...trackingMessages(tracking, opts.dryRun));
+  // Propositions automatiques peu sûres : à relire avant l'import (non bloquant).
+  const unsure = existingLines.filter((l) => (l.matchMethod === "fuzzy" || l.matchMethod === "catalog") && l.confidence < 0.6);
+  if (unsure.length) {
+    warnings.push(`${unsure.length} produit(s) proposé(s) automatiquement avec une confiance faible : vérifier ${unsure.slice(0, 6).map((l) => `« ${l.rawDescription} » → « ${l.matchedProductName} »`).join(", ")}${unsure.length > 6 ? "…" : ""}.`);
+  }
+  moves.push(...newMoves);
 
   const report: ImportReport = {
     dryRun: opts.dryRun,
@@ -286,7 +333,7 @@ export async function planAdjustment(session: Session, requested?: AdjustmentStr
   if (!session.odooPickingId) throw new ImportError("Ce bon n'est pas encore importé : il suffit de modifier le brouillon.");
   const base = importedLines(session);
   if (!base) throw new ImportError("Version importée introuvable dans l'historique.");
-  const unmatched = session.lines.filter((l) => !l.matchedProductId);
+  const unmatched = session.lines.filter((l) => !hasProduct(l));
   if (unmatched.length) throw new ImportError(`${unmatched.length} ligne(s) sans produit Odoo : terminer la réconciliation.`);
   const neg = session.lines.filter((l) => l.qty < 0);
   if (neg.length) throw new ImportError("Quantités négatives interdites : supprimer la ligne ou mettre 0.");
@@ -295,6 +342,9 @@ export async function planAdjustment(session: Session, requested?: AdjustmentStr
   if (!picking) throw new ImportError("Le picking Odoo n'existe plus.");
   const changes = [...deltaByProduct(base, session.lines)].map(([productId, v]) => ({ productId, ...v }));
   const warnings: string[] = [];
+  for (const l of session.lines.filter((x) => x.newProduct)) {
+    warnings.push(`« ${l.newProduct!.name} » sera créé dans Odoo au moment d'appliquer, puis ajouté (+${l.qty}).`);
+  }
 
   let allowed: AdjustmentStrategy[];
   if (picking.state === "cancel") throw new ImportError(`Le picking ${picking.name} est annulé dans Odoo.`);
